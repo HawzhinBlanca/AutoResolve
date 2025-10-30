@@ -15,15 +15,17 @@ import threading
 from pathlib import Path
 from typing import Dict, List, Optional, Any
 from datetime import datetime
-from urllib.parse import urlparse, urlunparse
 import re
-import numpy as np
 
 # Setup logging
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger("autoresolve.backend")
+
+# Security constants
+MAX_FIELD_SIZE = 50 * 1024  # 50KB per field
+MAX_REQUEST_SIZE = 500 * 1024  # 500KB total request
 
 # FastAPI imports
 from fastapi import FastAPI, WebSocket, HTTPException, BackgroundTasks, Request, Depends, Query
@@ -89,7 +91,10 @@ def _pytector_scan(obj: Any) -> None:
             if pattern.lower() in text_lower:
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Security scan rejected: command injection pattern detected ({pattern})",
+                    detail=(
+                        f"Security scan rejected: "
+                        f"command injection pattern detected ({pattern})"
+                    ),
                 )
 
         # Layer 2: Path traversal
@@ -120,14 +125,19 @@ def _pytector_scan(obj: Any) -> None:
         if len(text) > MAX_FIELD_SIZE:
             raise HTTPException(
                 status_code=422,
-                detail=f"Security scan rejected: input exceeds size limit ({MAX_FIELD_SIZE} bytes)",
+                detail=(
+                    f"Security scan rejected: " f"input exceeds size limit ({MAX_FIELD_SIZE} bytes)"
+                ),
             )
 
     # Layer 5: Object structure validation
     if isinstance(obj, dict) and len(str(obj)) > MAX_REQUEST_SIZE:
         raise HTTPException(
             status_code=422,
-            detail=f"Security scan rejected: request exceeds total size limit ({MAX_REQUEST_SIZE} bytes)",
+            detail=(
+                f"Security scan rejected: "
+                f"request exceeds total size limit ({MAX_REQUEST_SIZE} bytes)"
+            ),
         )
 
 
@@ -153,7 +163,7 @@ except Exception:
 from src.ops.silence import SilenceRemover
 from src.director.creative_director import analyze_video as analyze_director
 from src.broll.selector import BrollSelector
-from src.ops.timeline_manager import timeline_manager, TimelineClip, TimePosition, MoveClipRequest
+from src.ops.timeline_manager import timeline_manager, TimelineClip, TimePosition
 from src.ops.transcribe import transcribe_audio as op_transcribe
 
 # Rate limiter setup
@@ -165,7 +175,8 @@ BACKEND_VERSION = os.getenv("BACKEND_VERSION", "3.2.0")
 app = FastAPI(title="AutoResolve Backend", version=BACKEND_VERSION)
 
 # Mount centralized security middleware (strict)
-# Strict in all environments to satisfy enterprise blueprint; allow opt-out via explicit env ONLY in dev
+# Strict in all environments to satisfy enterprise blueprint;
+# allow opt-out via explicit env ONLY in dev
 strict_mode_env = os.getenv("PYTECTOR_STRICT", "true").lower() in {"1", "true", "yes"}
 if strict_mode_env:
     app.add_middleware(PytectorSecurityMiddleware, strict_mode=True)
@@ -179,7 +190,8 @@ if limiter and _rate_limit_exceeded_handler and RateLimitExceeded:
 _env = os.getenv("AUTORESOLVE_ENV", "dev").lower()
 _allowed_origins_raw = os.getenv(
     "ALLOWED_ORIGINS",
-    "http://localhost:3000,http://localhost:5173,http://localhost:8000,http://127.0.0.1:8000,file://",
+    "http://localhost:3000,http://localhost:5173,"
+    "http://localhost:8000,http://127.0.0.1:8000,file://",
 )
 ALLOWED_ORIGINS = [o.strip() for o in _allowed_origins_raw.split(",") if o.strip()]
 
@@ -311,7 +323,7 @@ async def websocket_endpoint(websocket: WebSocket):
             logger.info(f"WebSocket {client_id} disconnected")
         try:
             await websocket.close()
-        except:
+        except Exception:  # pylint: disable=broad-except
             pass
 
 
@@ -336,7 +348,7 @@ def validate_video_path(path: str) -> str:
             for allowed_dir in ALLOWED_VIDEO_DIRS
         ):
             raise HTTPException(
-                status_code=422, detail=f"Video path must be within allowed directories"
+                status_code=422, detail="Video path must be within allowed directories"
             )
         # Check file exists and is readable
         if not resolved.exists():
@@ -689,7 +701,8 @@ class PipelineManager:
     def _probe_duration(self, video_path: str) -> float:
         """Probe video duration in seconds using ffprobe; returns 0.0 on error."""
         try:
-            import subprocess, json as _json
+            import subprocess
+            import json as _json
 
             cmd = [
                 "ffprobe",
@@ -863,17 +876,6 @@ async def root():
         "status": "running",
         "uptime": str(datetime.now() - state.telemetry["start_time"]),
         "processed_videos": state.telemetry["processed_videos"],
-    }
-
-
-@app.get("/health")
-async def health_check():
-    mem_mb = pipeline_manager._get_memory_usage()
-    state.telemetry["memory_peak_mb"] = max(state.telemetry.get("memory_peak_mb", 0), mem_mb)
-    # Blueprint contract: { ok: true, ver: "x.y.z" }
-    return {
-        "ok": True,
-        "ver": BACKEND_VERSION,
     }
 
 
@@ -1124,7 +1126,9 @@ async def plan(req: _PlanRequest):
     # ASR confidence (optional)
     asr_conf = 0.0
     try:
-        tr = op_transcribe(video_path, language=req.context.get("lang", "en"))  # type: ignore[arg-type]
+        # type: ignore[arg-type]
+        lang = req.context.get("lang", "en")
+        tr = op_transcribe(video_path, language=lang)
         confs = []
         for s in tr.get("segments", []):
             if "confidence" in s:
@@ -1219,9 +1223,11 @@ async def export_edl_base(timeline: _ExportTimeline):
             for i, c in enumerate(timeline.clips, 1):
                 t0 = float(c.get("t0", 0.0))
                 t1 = float(c.get("t1", 0.0))
-                f.write(
-                    f"{i:03d}  SOURCE   V     C        00:00:00:00 00:00:00:00 00:00:{int(t0):02d}:00 00:00:{int(t1):02d}:00\n"
+                line = (
+                    f"{i:03d}  SOURCE   V     C        "
+                    f"00:00:00:00 00:00:00:00 00:00:{int(t0):02d}:00 00:00:{int(t1):02d}:00\n"
                 )
+                f.write(line)
         return {"edl_path": str(tmp)}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"EDL export failed: {e}")
@@ -1251,7 +1257,7 @@ async def start_pipeline(
         from slowapi.util import get_remote_address
 
         client_id = get_remote_address(request)
-    except:
+    except Exception:  # pylint: disable=broad-except
         # Fallback to IP from request
         client_id = request.client.host if request.client else "unknown"
 
@@ -1271,7 +1277,7 @@ async def start_pipeline(
                     bucket_minute = int(parts[-1])
                     if current_minute - bucket_minute > 1:  # Older than 1 minute
                         keys_to_delete.append(key)
-            except:
+            except Exception:  # pylint: disable=broad-except
                 pass
 
     for key in keys_to_delete:
@@ -1389,111 +1395,6 @@ async def get_telemetry(_: None = Depends(_require_authorized)):
     }
 
 
-@app.websocket("/ws/status")
-async def websocket_endpoint(websocket: WebSocket):
-    """WebSocket endpoint for real-time updates.
-    In dev, optional no-auth can be enabled via DEV_WS_NO_AUTH=true; in prod, origin + auth required.
-    """
-    dev_no_auth = os.getenv("DEV_WS_NO_AUTH", "false").lower() in {"1", "true", "yes"}
-    if _env not in {"prod", "production"} and dev_no_auth:
-        await websocket.accept()
-        state.websockets.add(websocket)
-        # Continue into main loop below
-    else:
-        # Validate Origin against allowlist
-        origin = websocket.headers.get("origin", "").rstrip("/")
-        if origin and not any(origin == o.rstrip("/") for o in ALLOWED_ORIGINS):
-            await websocket.close(code=4403)
-            return
-
-        # Validate auth (x-api-key or Bearer)
-        api_key_header = websocket.headers.get("x-api-key")
-        if api_key_header:
-            expected_key = os.getenv("API_KEY")
-            if not expected_key or api_key_header != expected_key:
-                await websocket.close(code=4401)
-                return
-            await websocket.accept()
-        else:
-            authz = websocket.headers.get("authorization", "")
-            if authz.startswith("Bearer "):
-                token = authz.split(" ", 1)[1].strip()
-                try:
-                    import jwt  # type: ignore
-
-                    secret = os.getenv("JWT_SECRET")
-                    if not secret or secret == "change-me":
-                        if _env in {"prod", "production"}:
-                            raise RuntimeError("JWT_SECRET must be set to a secure value")
-                        secret = "dev-only-secret-" + os.urandom(16).hex()
-                    _ = jwt.decode(token, secret, algorithms=["HS256"])
-                    await websocket.accept()
-                except Exception:
-                    await websocket.close(code=4401)
-                    return
-            else:
-                await websocket.close(code=4401)
-                return
-        state.websockets.add(websocket)
-
-    # Properly construct WebSocket URL for logging
-    if websocket.url:
-        parsed = urlparse(str(websocket.url))
-        ws_url = urlunparse((parsed.scheme, parsed.netloc, parsed.path, "", "", ""))
-        logger.info(f"WebSocket connected: {ws_url}")
-
-    try:
-        # Send immediate connection confirmation
-        await websocket.send_json(
-            {
-                "type": "connected",
-                "timestamp": datetime.now().isoformat(),
-                "message": "WebSocket connection established",
-            }
-        )
-
-        # Guaranteed heartbeat every 1.5 seconds with progress updates
-        last_heartbeat = time.time()
-        last_rev = -1
-
-        while True:
-            current_time = time.time()
-            time_since_heartbeat = current_time - last_heartbeat
-
-            # Send heartbeat every 1.5 seconds OR when data changes
-            if time_since_heartbeat >= 1.5 or state.progress_rev != last_rev:
-                snapshot = {
-                    "type": "heartbeat" if time_since_heartbeat >= 1.5 else "progress_snapshot",
-                    "timestamp": datetime.now().isoformat(),
-                    "tasks": [
-                        {
-                            "task_id": tid,
-                            "status": t.get("status"),
-                            "progress": t.get("progress", 0.0),
-                            "message": t.get("message", ""),
-                            "last_update": t.get("last_update_timestamp", 0),
-                        }
-                        for tid, t in state.tasks.items()
-                    ],
-                    "heartbeat_interval": time_since_heartbeat,
-                    "server_time": current_time,
-                }
-
-                await websocket.send_json(snapshot)
-                last_heartbeat = current_time
-                last_rev = state.progress_rev
-
-            await asyncio.sleep(0.1)  # Check every 100ms for responsiveness
-
-    except (ConnectionError, RuntimeError) as e:
-        logger.info(f"WebSocket disconnected normally: {e}")
-    except Exception as e:
-        logger.warning(f"WebSocket disconnected with error: {e}")
-    finally:
-        state.websockets.discard(websocket)
-
-
-# Export endpoints
 @app.post("/api/export/fcpxml")
 async def export_fcpxml(task_id: str, _: None = Depends(_require_authorized)):
     """Export timeline as FCPXML"""
@@ -1512,9 +1413,13 @@ async def export_fcpxml(task_id: str, _: None = Depends(_require_authorized)):
 
         timeline = state.tasks[task_id]["result"].get("timeline_data", [])
         with open(fcpxml_path, "w") as f:
-            f.write(
-                '<?xml version="1.0" encoding="UTF-8"?>\n<fcpxml version="1.8"><resources></resources><library><event name="AutoResolve"><project name="Timeline"><sequence><spine>'
+            xml_header = (
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<fcpxml version="1.8"><resources></resources>'
+                '<library><event name="AutoResolve">'
+                '<project name="Timeline"><sequence><spine>'
             )
+            f.write(xml_header)
             for clip in timeline:
                 start = float(clip.get("start", 0.0))
                 end = float(clip.get("end", start + float(clip.get("duration", 0.0))))
@@ -1583,9 +1488,11 @@ async def export_edl(task_id: str, _: None = Depends(_require_authorized)):
                 total_len += dur
                 if written >= max_clips or total_len > max_duration_s:
                     break
-                f.write(
-                    f"{i:03d}  AX       V     C        00:00:00:00 00:00:00:00 {to_tc(start)} {to_tc(end)}\n"
+                line = (
+                    f"{i:03d}  AX       V     C        "
+                    f"00:00:00:00 00:00:00:00 {to_tc(start)} {to_tc(end)}\n"
                 )
+                f.write(line)
                 written += 1
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"EDL export failed: {e}")
@@ -2179,7 +2086,7 @@ def cleanup_on_exit():
         try:
             asyncio.create_task(websocket.close())
             disconnected_count += 1
-        except:
+        except Exception:  # pylint: disable=broad-except
             pass
 
     if disconnected_count > 0:
