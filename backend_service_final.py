@@ -136,11 +136,51 @@ def _pytector_scan(obj: Any) -> None:
 
 
 # Import our modules (NO mocks permitted)
-from src.ops.silence import SilenceRemover
-from src.director.creative_director import analyze_video as analyze_director
-from src.broll.selector import BrollSelector
+# Local imports are deferred to avoid importing heavy ML dependencies during module import
 from src.ops.timeline_manager import timeline_manager, TimelineClip, TimePosition
-from src.ops.transcribe import transcribe_audio as op_transcribe
+
+
+# Lazy heavy modules
+_silence_module = None
+_director_module = None
+_broll_module = None
+_transcribe_fn = None
+
+
+def _get_silence_remover():
+    global _silence_module
+    if _silence_module is None:
+        from src.ops.silence import SilenceRemover
+
+        _silence_module = SilenceRemover()
+    return _silence_module
+
+
+def _get_director_analyzer():
+    global _director_module
+    if _director_module is None:
+        from src.director.creative_director import analyze_video
+
+        _director_module = analyze_video
+    return _director_module
+
+
+def _get_broll_selector():
+    global _broll_module
+    if _broll_module is None:
+        from src.broll.selector import BrollSelector
+
+        _broll_module = BrollSelector()
+    return _broll_module
+
+
+def _transcribe_audio(*args, **kwargs):
+    global _transcribe_fn
+    if _transcribe_fn is None:
+        from src.ops.transcribe import transcribe_audio
+
+        _transcribe_fn = transcribe_audio
+    return _transcribe_fn(*args, **kwargs)
 
 # App instance
 BACKEND_NAME = "autorez"
@@ -875,7 +915,7 @@ async def asr(req: _ASRRequest):
         validated_path = validate_input_path(req.path)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Invalid path: {e}")
-    result = op_transcribe(str(validated_path), language=req.lang or "en")  # type: ignore[arg-type]
+    result = _transcribe_audio(str(validated_path), language=req.lang or "en")  # type: ignore[arg-type]
     words: list[dict] = []
     for s in result.get("segments", []):
         t0 = float(s.get("t0", 0.0))
@@ -1021,7 +1061,7 @@ async def plan(req: _PlanRequest):
     try:
         # type: ignore[arg-type]
         lang = req.context.get("lang", "en")
-        tr = op_transcribe(video_path, language=lang)
+        tr = _transcribe_audio(video_path, language=lang)
         confs = []
         for s in tr.get("segments", []):
             if "confidence" in s:
