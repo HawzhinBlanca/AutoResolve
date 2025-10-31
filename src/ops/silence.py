@@ -143,8 +143,14 @@ class SilenceRemover:
                 speech_duration = sum(end - start for start, end in speech_windows)
                 silence_duration = total_duration - speech_duration
 
+                # Convert speech_windows tuples to dict format for API compatibility
+                keep_windows_dicts = [
+                    {"start": float(start), "end": float(end)}
+                    for start, end in speech_windows
+                ]
+                
                 result = {
-                    "keep_windows": speech_windows,
+                    "keep_windows": keep_windows_dicts,
                     "silence_segments": self._get_silence_segments(speech_windows, total_duration),
                     "total_duration": total_duration,
                     "speech_duration": speech_duration,
@@ -173,8 +179,34 @@ class SilenceRemover:
                 os.unlink(tmp_wav)
 
     def remove_silence(self, video_path: str, output_path: Optional[str] = None) -> dict:
-        """Sync wrapper for backward compatibility"""
-        return asyncio.run(self.remove_silence_async(video_path, output_path))
+        """
+        Sync wrapper for backward compatibility.
+        DEPRECATED: Use remove_silence_async() in async contexts.
+        
+        This method uses a thread pool to bridge sync->async safely.
+        """
+        import warnings
+        import concurrent.futures
+        
+        warnings.warn(
+            "remove_silence() is deprecated for async contexts. "
+            "Use 'await remove_silence_async()' instead for better performance.",
+            DeprecationWarning,
+            stacklevel=2
+        )
+        
+        # Check if we're in an async context
+        try:
+            loop = asyncio.get_running_loop()
+            # We're in an async context - use thread pool to avoid nested loops
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+                future = executor.submit(
+                    lambda: asyncio.run(self.remove_silence_async(video_path, output_path))
+                )
+                return future.result(timeout=300)  # 5 minute timeout
+        except RuntimeError:
+            # No running loop - safe to use asyncio.run()
+            return asyncio.run(self.remove_silence_async(video_path, output_path))
 
     def _get_silence_segments(
         self, speech_windows: List[Tuple[float, float]], total_duration: float
@@ -203,120 +235,6 @@ class SilenceRemover:
             silence_segments.append({"start": speech_windows[-1][1], "end": total_duration})
 
         return silence_segments
-        start_time = time.time()
-
-        # Extract audio using ffmpeg-python (robust), fallback to PyAV
-        samples = []
-        rate = 22050
-        # Use tempfile for cross-platform compatibility
-        tmp_wav_fd, tmp_wav = tempfile.mkstemp(suffix=".wav", prefix="autoresolve_silence_")
-        os.close(tmp_wav_fd)  # Close the file descriptor, we'll use the path
-        try:
-            import ffmpeg as _ff
-
-            (
-                _ff.input(video_path)
-                .output(tmp_wav, ac=1, ar=22050, f="wav")
-                .overwrite_output()
-                .run(quiet=True)
-            )
-            if os.path.exists(tmp_wav):
-                try:
-                    # Read WAV using standard library (wave) and NumPy
-                    rate, y = _read_wav_mono_float32(tmp_wav)
-                    samples = [y]
-                finally:
-                    try:
-                        os.remove(tmp_wav)
-                    except:
-                        pass
-        except Exception:
-            container = None
-            try:
-                import av
-
-                container = av.open(video_path)
-                astreams = [s for s in container.streams if s.type == "audio"]
-                if astreams:
-                    stream = astreams[0]
-                    rate = int(stream.rate or rate)
-                    for frame in container.decode(stream):
-                        pcm = frame.to_ndarray()
-                        if pcm.ndim > 1:
-                            pcm = pcm.mean(axis=0)
-                        samples.append(
-                            pcm.astype("float32")
-                            / (
-                                np.iinfo(pcm.dtype).max
-                                if np.issubdtype(pcm.dtype, np.integer)
-                                else 1.0
-                            )
-                        )
-            except Exception as e:
-                logger.warning(f"Audio extraction failed: {e}")
-                samples = []
-            finally:
-                if container is not None:
-                    try:
-                        container.close()
-                    except:
-                        pass
-
-        if samples:
-            y = np.concatenate(samples)
-            # Simple resampling using NumPy (linear interpolation)
-            if rate != 22050:
-                # Calculate new length
-                new_length = int(len(y) * 22050 / rate)
-                # Create indices for interpolation
-                old_indices = np.linspace(0, len(y) - 1, len(y))
-                new_indices = np.linspace(0, len(y) - 1, new_length)
-                # Linear interpolation
-                y = np.interp(new_indices, old_indices, y)
-                rate = 22050
-            keep_windows = self.detect_speech_windows(y=y, sr=rate)
-        else:
-            # Graceful fallback: if no audio could be extracted, keep full duration
-            duration_fallback = self._get_video_duration(video_path)
-            keep_windows = [(0.0, duration_fallback)] if duration_fallback > 0 else []
-
-        # Cleanup temp wav if created
-        if os.path.exists(tmp_wav):
-            try:
-                os.remove(tmp_wav)
-            except Exception:
-                pass
-
-        original_duration = self._get_video_duration(video_path)
-        self.duration = original_duration  # Store for backend access
-        estimated_new_duration = sum(e - s for s, e in keep_windows)
-
-        cuts = {
-            "version": "3.0",
-            "source_video": video_path,
-            "keep_windows": [{"start": float(s), "end": float(e)} for s, e in keep_windows],
-            "params": {
-                "rms_thresh_db": self.rms_thresh_db,
-                "min_silence_s": self.min_silence_s,
-                "min_keep_s": self.min_keep_s,
-                "pad_s": self.pad_s,
-            },
-        }
-
-        metrics = {
-            "processing_time_s": time.time() - start_time,
-            "segments_found": len(keep_windows),
-            "compression_ratio": (
-                (estimated_new_duration / original_duration) if original_duration > 0 else 1.0
-            ),
-        }
-
-        if output_path:
-            os.makedirs(os.path.dirname(output_path), exist_ok=True)
-            with open(output_path, "w") as f:
-                json.dump(cuts, f, indent=2)
-
-        return cuts, metrics
 
     def _get_video_duration(self, video_path: str) -> float:
         try:

@@ -190,15 +190,17 @@ class TestPathValidator:
         """Test sanitization of empty filename"""
         validator = PathValidator(media_roots=["/tmp"])
 
-        assert validator.sanitize_filename("") == "unnamed"
-        assert validator.sanitize_filename("   ") == "unnamed"
+        # Updated to match improved implementation
+        assert validator.sanitize_filename("") == "unnamed_file"
+        assert validator.sanitize_filename("   ") == "unnamed_file"
 
     def test_sanitize_filename_dots_and_spaces(self):
         """Test removal of leading/trailing dots and spaces"""
         validator = PathValidator(media_roots=["/tmp"])
 
-        assert validator.sanitize_filename("...test.mp4  ") == "test.mp4"
-        assert validator.sanitize_filename("  test.mp4...") == "test.mp4"
+        # Updated: ".." is now sanitized to "_" for security (prevents parent directory references)
+        assert validator.sanitize_filename("...test.mp4  ") == "_.test.mp4"
+        assert validator.sanitize_filename("  test.mp4...") == "test.mp4_"
 
 
 class TestConvenienceFunctions:

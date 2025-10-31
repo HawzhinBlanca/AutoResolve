@@ -4,10 +4,11 @@ import sys
 import os
 import time
 
-# Add the src directory to the sys.path to allow for absolute imports
+# Add the src and project root directories to sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from main import app
+from backend_service_final import app
 
 client = TestClient(app)
 

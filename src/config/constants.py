@@ -20,8 +20,49 @@ RATE_LIMIT_BUCKET_CLEANUP_MINUTES = 1  # Clean buckets older than this
 
 # Authentication
 AUTH_BRUTE_FORCE_DELAY_SECONDS = 0.5  # Delay to slow down brute force attempts
+AUTH_MIN_PASSWORD_LENGTH = 8  # Minimum password length
 JWT_ACCESS_TOKEN_TTL_SECONDS = 3600  # 1 hour
 JWT_REFRESH_TOKEN_TTL_SECONDS = 2592000  # 30 days
+JWT_ALGORITHM = "HS256"  # JWT signing algorithm
+
+# Security Patterns (for validation)
+SECURITY_COMMAND_INJECTION_PATTERNS = [
+    "rm -rf",
+    "sudo",
+    "chmod",
+    "passwd",
+    "wget",
+    "curl http",
+    "exec(",
+    "eval(",
+    "system(",
+    "shell_exec",
+    "__import__",
+    "DROP TABLE",
+    "DELETE FROM",
+    "UNION SELECT",
+    "INSERT INTO",
+]
+
+SECURITY_PATH_TRAVERSAL_PATTERNS = [
+    "../../../",
+    "..\\..\\..\\",
+    "/etc/passwd",
+    "/etc/shadow",
+    "C:\\Windows\\System32",
+]
+
+SECURITY_SCRIPT_INJECTION_PATTERNS = [
+    "<script",
+    "javascript:",
+    "onload=",
+    "onerror=",
+    "eval(",
+]
+
+# Convenience aliases for backward compatibility
+MAX_FIELD_SIZE_BYTES = MAX_FIELD_SIZE
+MAX_REQUEST_SIZE_BYTES = MAX_REQUEST_SIZE
 
 # ============================================================================
 # Pipeline Processing Constants

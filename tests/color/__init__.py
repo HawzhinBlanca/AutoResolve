@@ -1,0 +1,2 @@
+"""Color tests package"""
+

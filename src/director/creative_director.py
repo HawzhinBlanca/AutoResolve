@@ -44,7 +44,8 @@ def analyze_video(video_path: str, modules=None, fps=None, window=None, config=N
     try:
         with av.open(video_path) as container:
             duration_s = container.duration / 1000000.0 if container.duration else 60.0
-    except Exception:
+    except Exception as e:
+        logger.error(f"Failed to get video duration for {video_path}: {e}. Defaulting to 60.0s.")
         duration_s = 60.0  # Default to 1 minute
 
     duration_min = duration_s / 60.0

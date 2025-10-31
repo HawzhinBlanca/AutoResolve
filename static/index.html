@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoResolve - AI Video Editor</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container" role="application">
+        <!-- Header -->
+        <header class="header" role="banner">
+            <div class="logo" aria-label="AutoResolve application">
+                <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+                    <rect width="40" height="40" rx="8" fill="url(#gradient)"/>
+                    <path d="M20 10L28 20L20 30L12 20L20 10Z" fill="white"/>
+                    <defs>
+                        <linearGradient id="gradient" x1="0" y1="0" x2="40" y2="40">
+                            <stop offset="0%" stop-color="#667eea"/>
+                            <stop offset="100%" stop-color="#764ba2"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+                <h1>AutoResolve</h1>
+            </div>
+            <div class="header-info">
+                <span class="status-badge" id="serverStatus" aria-hidden="true">●</span>
+                <span id="serverStatusText" role="status" aria-live="polite">Server status unknown</span>
+                <span class="sr-only" id="serverStatusDescription"></span>
+                <span aria-label="AutoResolve version">AI Video Editor v3.2</span>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content" role="main">
+            <!-- Upload Section -->
+            <section class="upload-section" id="uploadSection" aria-labelledby="uploadHeading">
+                <div class="upload-area" id="dropZone" role="button" tabindex="0" aria-describedby="uploadHint">
+                    <svg class="upload-icon" width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <h2 id="uploadHeading">Drop your video here</h2>
+                    <p>or click to browse</p>
+                    <input type="file" id="fileInput" accept="video/*" hidden>
+                    <button class="btn btn-primary" id="browseBtn">Browse Files</button>
+                    <p class="upload-hint" id="uploadHint">Supports MP4, MOV, AVI • Max 2GB</p>
+                </div>
+            </section>
+
+            <!-- Processing Section -->
+            <section class="processing-section hidden" id="processingSection" aria-live="polite">
+                <div class="processing-card" role="region" aria-labelledby="videoFileName">
+                    <div class="processing-header">
+                        <h2 id="videoFileName">Processing...</h2>
+                        <span class="processing-status" id="processingStatus" role="status" aria-live="polite">Uploading</span>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div class="progress-container">
+                        <div class="progress-bar" id="progressBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-describedby="progressText">
+                            <div class="progress-fill" id="progressFill"></div>
+                        </div>
+                        <span class="progress-text" id="progressText">0%</span>
+                    </div>
+
+                    <!-- Stage Indicators -->
+                    <ul class="stages" role="list" aria-label="Processing stages">
+                        <li class="stage" id="stage-silence" aria-current="step">
+                            <div class="stage-icon" aria-hidden="true">🔇</div>
+                            <span>Silence Detection</span>
+                        </li>
+                        <li class="stage" id="stage-scene">
+                            <div class="stage-icon" aria-hidden="true">🎬</div>
+                            <span>Scene Analysis</span>
+                        </li>
+                        <li class="stage" id="stage-broll">
+                            <div class="stage-icon" aria-hidden="true">📽️</div>
+                            <span>B-roll Selection</span>
+                        </li>
+                        <li class="stage" id="stage-timeline">
+                            <div class="stage-icon" aria-hidden="true">⚡</div>
+                            <span>Timeline Generation</span>
+                        </li>
+                    </ul>
+
+                    <!-- Live Log -->
+                    <div class="log-container" role="region" aria-live="polite" aria-label="Live processing log">
+                        <h3>Live Processing Log</h3>
+                        <div class="log-output" id="logOutput" role="log" tabindex="0"></div>
+                    </div>
+
+                    <!-- Cancel Button -->
+                    <button class="btn btn-danger" id="cancelBtn">Cancel Processing</button>
+                </div>
+            </section>
+
+            <!-- Results Section -->
+            <section class="results-section hidden" id="resultsSection" aria-live="polite">
+                <div class="results-card" role="region" aria-labelledby="resultsHeading">
+                    <div class="results-header">
+                        <h2 id="resultsHeading">✅ Processing Complete!</h2>
+                        <button class="btn btn-secondary" id="newVideoBtn">Process Another Video</button>
+                    </div>
+
+                    <!-- Metrics -->
+                    <div class="metrics-grid">
+                        <div class="metric-card">
+                            <div class="metric-icon">⚡</div>
+                            <div class="metric-value" id="metricRTF">-</div>
+                            <div class="metric-label">Real-time Factor</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-icon">⏱️</div>
+                            <div class="metric-value" id="metricTime">-</div>
+                            <div class="metric-label">Processing Time</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-icon">🎬</div>
+                            <div class="metric-value" id="metricClips">-</div>
+                            <div class="metric-label">Timeline Clips</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-icon">💾</div>
+                            <div class="metric-value" id="metricMemory">-</div>
+                            <div class="metric-label">Memory Peak</div>
+                        </div>
+                    </div>
+
+                    <!-- Timeline Preview -->
+                    <div class="timeline-preview">
+                        <h3>Timeline Clips</h3>
+                        <div class="timeline-list" id="timelineList" role="list"></div>
+                    </div>
+
+                    <!-- Export Options -->
+                    <div class="export-options">
+                        <h3>Export Timeline</h3>
+                        <div class="export-buttons">
+                            <button class="btn btn-primary" id="exportEDL">
+                                <span>📄</span> Export EDL
+                            </button>
+                            <button class="btn btn-primary" id="exportFCPXML">
+                                <span>🎞️</span> Export FCPXML
+                            </button>
+                            <button class="btn btn-primary" id="exportJSON">
+                                <span>📋</span> Export JSON
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Error Section -->
+            <section class="error-section hidden" id="errorSection" aria-live="assertive">
+                <div class="error-card" role="alert">
+                    <div class="error-icon">❌</div>
+                    <h2>Processing Failed</h2>
+                    <p id="errorMessage">An error occurred during processing</p>
+                    <button class="btn btn-primary" id="retryBtn">Try Again</button>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer" role="contentinfo">
+            <p>AutoResolve v3.2 • Enterprise AI Video Editor • 
+                <a href="/docs" target="_blank" aria-label="Open API documentation in new tab">API Docs</a>
+            </p>
+        </footer>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

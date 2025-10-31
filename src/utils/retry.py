@@ -9,6 +9,14 @@ import logging
 from functools import wraps
 from typing import Callable, Any, Type, Tuple
 
+# Optional imports
+try:
+    import requests
+    HAS_REQUESTS = True
+except ImportError:
+    requests = None
+    HAS_REQUESTS = False
+
 logger = logging.getLogger(__name__)
 
 
@@ -188,13 +196,23 @@ def graceful_degradation(fallback_func: Callable = None, fallback_value: Any = N
 
 
 # Pre-configured retry decorators for common scenarios
-network_retry = exponential_backoff_retry(
-    max_retries=3,
-    base_delay=1.0,
-    max_delay=30.0,
-    exceptions=(ConnectionError, requests.RequestException, TimeoutError),
-    jitter=True,
-)
+if HAS_REQUESTS:
+    network_retry = exponential_backoff_retry(
+        max_retries=3,
+        base_delay=1.0,
+        max_delay=30.0,
+        exceptions=(ConnectionError, requests.RequestException, TimeoutError),
+        jitter=True,
+    )
+else:
+    # Fallback without requests.RequestException
+    network_retry = exponential_backoff_retry(
+        max_retries=3,
+        base_delay=1.0,
+        max_delay=30.0,
+        exceptions=(ConnectionError, TimeoutError),
+        jitter=True,
+    )
 
 file_operation_retry = exponential_backoff_retry(
     max_retries=2, base_delay=0.5, max_delay=5.0, exceptions=(IOError, OSError), jitter=False

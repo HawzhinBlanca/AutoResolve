@@ -1,17 +1,24 @@
 """
 Timeline Manager - Persistent timeline state management
 Part of AutoResolve V3.0 Production Pipeline
+
+PRODUCTION-GRADE:
+- PostgreSQL support for production
+- SQLite support for development
+- Automatic transactions
+- Connection pooling
 """
 
 import json
 import os
-import sqlite3
 import time
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Any
 from pydantic import BaseModel
 import logging
+
+from src.database import get_database, DatabaseConnection
 
 logger = logging.getLogger(__name__)
 
@@ -63,140 +70,131 @@ class TimelineProject(BaseModel):
 
 
 class TimelineManager:
-    """Manages persistent timeline state with SQLite backend"""
+    """
+    Manages persistent timeline state with production-grade database support
+    
+    FEATURES:
+    - PostgreSQL (production) / SQLite (development)
+    - Automatic transactions
+    - Connection pooling
+    - Thread-safe operations
+    """
 
-    def __init__(self, db_path: str = None):
-        if db_path is None:
-            db_dir = _ensure_dir("TIMELINE_DB_DIR", "timeline_db")
-            db_path = str(db_dir / "timeline.db")
+    def __init__(self, db_connection: Optional[DatabaseConnection] = None):
+        """
+        Initialize timeline manager with database connection
+        
+        Args:
+            db_connection: Optional database connection (uses global if not provided)
+        """
+        self.db = db_connection or get_database()
+        logger.info("✓ TimelineManager initialized with production-grade database")
 
-        self.db_path = db_path
-        self._init_database()
-
-    def _init_database(self):
-        """Initialize SQLite database with timeline schema"""
-        with sqlite3.connect(self.db_path) as conn:
-            # CRITICAL: Enable foreign key enforcement
-            conn.execute("PRAGMA foreign_keys = ON")
-            cursor = conn.cursor()
-
-            # Projects table
-            cursor.execute(
-                """
-                CREATE TABLE IF NOT EXISTS projects (
-                    id TEXT PRIMARY KEY,
-                    name TEXT NOT NULL,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    modified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    settings TEXT,
-                    metadata TEXT
-                )
-            """
-            )
-
-            # Clips table
-            cursor.execute(
-                """
-                CREATE TABLE IF NOT EXISTS clips (
-                    id TEXT PRIMARY KEY,
-                    project_id TEXT NOT NULL,
-                    name TEXT NOT NULL,
-                    track_index INTEGER NOT NULL,
-                    start_time REAL NOT NULL,
-                    duration REAL NOT NULL,
-                    source_url TEXT,
-                    in_point REAL DEFAULT 0,
-                    out_point REAL,
-                    effects TEXT,
-                    transitions TEXT,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
-                )
-            """
-            )
-
-            # Create index for faster queries
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_clips_project ON clips(project_id)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_clips_time ON clips(start_time)")
-
-            conn.commit()
+    def _get_connection(self):
+        """Get database connection (for backward compatibility)"""
+        return self.db.get_connection()
+    
+    def _execute_query(self, query: str, params: tuple = None):
+        """Execute query with automatic transaction management"""
+        with self.db.get_connection() as conn:
+            if params:
+                return conn.execute(query, params)
+            return conn.execute(query)
 
     async def create_project(self, name: str) -> str:
-        """Create a new timeline project"""
+        """
+        Create a new timeline project with automatic transaction
+        
+        PRODUCTION FIX: Uses DatabaseConnection with auto-commit/rollback
+        """
         project_id = f"project_{int(time.time() * 1000)}"
 
-        with sqlite3.connect(self.db_path) as conn:
-            # Enable foreign keys for this connection
-            conn.execute("PRAGMA foreign_keys = ON")
-            cursor = conn.cursor()
-            cursor.execute(
+        with self.db.get_connection() as conn:
+            conn.execute(
                 """
-                INSERT INTO projects (id, name, settings, metadata)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO projects (project_id, name, metadata)
+                VALUES (:project_id, :name, :metadata)
             """,
-                (project_id, name, "{}", "{}"),
+                {"project_id": project_id, "name": name, "metadata": json.dumps({})},
             )
-            conn.commit()
+            # Transaction auto-commits on success
 
-        logger.info(f"Created timeline project: {project_id}")
+        logger.info(f"✓ Created timeline project: {project_id}")
         return project_id
 
     async def add_clip(self, project_id: str, clip: TimelineClip) -> Dict:
-        """Add a clip to the timeline"""
-        with sqlite3.connect(self.db_path) as conn:
-            # Enable foreign keys for this connection
-            conn.execute("PRAGMA foreign_keys = ON")
-            cursor = conn.cursor()
-
+        """
+        Add a clip to the timeline with automatic transaction
+        
+        PRODUCTION FIX:
+        - Automatic transaction management
+        - Rollback on any error
+        - Thread-safe operations
+        """
+        with self.db.get_connection() as conn:
             # Check for collisions
-            cursor.execute(
+            result = conn.execute(
                 """
-                SELECT id FROM clips 
-                WHERE project_id = ? AND track_index = ?
-                AND ((start_time <= ? AND start_time + duration > ?)
-                  OR (start_time < ? AND start_time + duration >= ?))
+                SELECT clip_id FROM clips 
+                WHERE project_id = :project_id AND track = :track
+                AND ((start_time <= :start AND end_time > :start)
+                  OR (start_time < :end AND end_time >= :end))
             """,
-                (
-                    project_id,
-                    clip.track_index,
-                    clip.start_time,
-                    clip.start_time,
-                    clip.start_time + clip.duration,
-                    clip.start_time + clip.duration,
-                ),
+                {
+                    "project_id": project_id,
+                    "track": f"V{clip.track_index}",
+                    "start": clip.start_time,
+                    "end": clip.start_time + clip.duration,
+                },
             )
 
-            collisions = cursor.fetchall()
+            collisions = result.fetchall()
             if collisions:
                 logger.warning(
                     f"Clip collision detected at track {clip.track_index}, time {clip.start_time}"
                 )
 
             # Insert clip
-            cursor.execute(
+            conn.execute(
                 """
-                INSERT INTO clips (id, project_id, name, track_index, start_time, 
-                                 duration, source_url, in_point, out_point, effects, transitions)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO clips 
+                (project_id, clip_id, track, start_time, end_time, duration, 
+                 source_url, clip_type, data)
+                VALUES 
+                (:project_id, :clip_id, :track, :start_time, :end_time, :duration,
+                 :source_url, :clip_type, :data)
             """,
-                (
-                    clip.id,
-                    project_id,
-                    clip.name,
-                    clip.track_index,
-                    clip.start_time,
-                    clip.duration,
-                    clip.source_url,
-                    clip.in_point,
-                    clip.out_point,
-                    json.dumps(clip.effects),
-                    json.dumps(clip.transitions),
-                ),
+                {
+                    "project_id": project_id,
+                    "clip_id": clip.id,
+                    "track": f"V{clip.track_index}",
+                    "start_time": clip.start_time,
+                    "end_time": clip.start_time + clip.duration,
+                    "duration": clip.duration,
+                    "source_url": clip.source_url,
+                    "clip_type": "video",
+                    "data": json.dumps({
+                        "name": clip.name,
+                        "in_point": clip.in_point,
+                        "out_point": clip.out_point,
+                        "effects": clip.effects,
+                        "transitions": clip.transitions,
+                    }),
+                },
             )
+            
+            # Update project modified time
+            conn.execute(
+                """
+                UPDATE projects 
+                SET modified_at = CURRENT_TIMESTAMP 
+                WHERE project_id = :project_id
+                """,
+                {"project_id": project_id},
+            )
+            # Transaction auto-commits on success, rolls back on error
 
-            conn.commit()
-
-        logger.info(f"Added clip {clip.id} to project {project_id}")
+        logger.info(f"✓ Added clip {clip.id} to project {project_id}")
         return {"status": "added", "clip_id": clip.id, "collisions": len(collisions) > 0}
 
     async def move_clip(self, project_id: str, clip_id: str, position: TimePosition) -> Dict:

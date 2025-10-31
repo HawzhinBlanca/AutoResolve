@@ -1,0 +1,2 @@
+"""Collaboration tests package"""
+

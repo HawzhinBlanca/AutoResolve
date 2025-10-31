@@ -1,0 +1,2 @@
+"""Thumbnails tests package"""
+

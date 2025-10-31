@@ -78,10 +78,10 @@ class TestSecurityCompliance:
         # Test that default secret is rejected in production
         with patch.dict(os.environ, {"AUTORESOLVE_ENV": "production", "JWT_SECRET": "change-me"}):
             with pytest.raises(RuntimeError) as exc:
-                from backend_service_final import _enforce_production_secrets
+                from src.security.backend_security import validate_production_secrets
 
-                _enforce_production_secrets()
-            assert "JWT_SECRET must be set" in str(exc.value)
+                validate_production_secrets("production")
+            assert "JWT_SECRET" in str(exc.value)
 
     def test_rate_limiting_auth(self, client):
         """Test rate limiting on auth endpoints"""

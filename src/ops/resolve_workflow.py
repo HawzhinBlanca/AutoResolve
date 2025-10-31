@@ -271,8 +271,8 @@ class ResolveWorkflow:
             
             # Wait for render to complete
             while project.IsRenderingInProgress():
-                
-            
+                pass
+
             logger.info("Rendering complete")
             return "artifacts/export_*.mov"
             

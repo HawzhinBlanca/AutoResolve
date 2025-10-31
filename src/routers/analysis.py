@@ -3,9 +3,9 @@ from pydantic import BaseModel
 import os
 
 # Import the actual business logic
-from ops.silence import SilenceRemover
-from ops.transcribe import transcribe_audio
-from ops.scenes import detect_scenes_from_video
+from src.ops.silence import SilenceRemover
+from src.ops.transcribe import transcribe_audio
+from src.ops.scenes import detect_scenes_from_video
 
 router = APIRouter()
 

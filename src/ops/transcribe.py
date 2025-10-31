@@ -1,4 +1,5 @@
 import logging
+import threading
 
 logger = logging.getLogger(__name__)
 
@@ -10,6 +11,7 @@ and emits exact schema: {"language":"en","segments":[{"t0":...}],"meta":{"rtf":.
 import configparser
 import time
 import os
+from typing import Optional
 from faster_whisper import WhisperModel
 
 CFG = configparser.ConfigParser()
@@ -125,8 +127,24 @@ class Transcriber:
         return transcript, metrics
 
 
-def transcribe_audio(video_path: str, output_path: str | None = None) -> dict:
-    transcriber = Transcriber()
+_TRANSCRIBER_LOCK = threading.Lock()
+_TRANSCRIBER_INSTANCE: Optional[Transcriber] = None
+
+
+def get_transcriber() -> Transcriber:
+    """Return singleton Transcriber instance."""
+    global _TRANSCRIBER_INSTANCE
+    if _TRANSCRIBER_INSTANCE is None:
+        with _TRANSCRIBER_LOCK:
+            if _TRANSCRIBER_INSTANCE is None:
+                logger.info("Loading Whisper model (one-time initialization)...")
+                _TRANSCRIBER_INSTANCE = Transcriber()
+    return _TRANSCRIBER_INSTANCE
+
+
+def transcribe_audio(video_path: str, output_path: str | None = None, **kwargs) -> dict:
+    """Transcribe audio using cached Whisper model."""
+    transcriber = get_transcriber()
     transcript, _ = transcriber.transcribe_video(video_path, output_path)
     return transcript
 

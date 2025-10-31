@@ -102,6 +102,22 @@ warn_unused_ignores = true
 warn_unreachable = true
 strict_equality = true
 
+[[tool.mypy.overrides]]
+module = "src.backend.pipeline.*"
+disallow_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = "src.ops.timeline_manager"
+disallow_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = "src.broll.selector"
+disallow_untyped_defs = true
+
+[tool.pydocstyle]
+convention = "google"
+add-ignore = ["D104", "D107"]
+
 [tool.bandit]
 exclude_dirs = ["tests", "venv", ".venv"]
 skips = ["B101"]  # assert_used - we use asserts in tests

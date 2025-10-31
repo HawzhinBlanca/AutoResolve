@@ -5,7 +5,7 @@ import tempfile
 from typing import List, Dict, Any
 
 # Import the real EDL export logic
-from ops.edl import generate_edl, generate_fcxml
+from src.ops.edl import generate_edl, generate_fcxml
 
 router = APIRouter()
 
