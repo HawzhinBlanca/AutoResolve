@@ -25,19 +25,19 @@ End-to-End Compliance Test for AutoResolve v3.0
 Complete workflow validation ensuring 100% blueprint compliance
 """
 
+import logging
 import sys
 from pathlib import Path
-from typing import Dict, Any, Tuple
-import logging
+from typing import Any, Dict, Tuple
 
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from src.utils.telemetry import get_telemetry
-from src.utils.determinism_validator import DeterminismValidator
-from src.tests.memory_stress_test import MemoryStressTest
 from src.eval.director_metrics import DirectorEvaluator
 from src.monitoring.compliance_monitor import ComplianceMonitor
+from src.tests.memory_stress_test import MemoryStressTest
+from src.utils.determinism_validator import DeterminismValidator
+from src.utils.telemetry import get_telemetry
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

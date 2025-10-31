@@ -46,7 +46,10 @@ def verify_gates(metrics: dict):
 
 
 if __name__ == "__main__":
-    import argparse, json, sys, os
+    import argparse
+    import json
+    import os
+    import sys
 
     p = argparse.ArgumentParser()
     p.add_argument("--verify", action="store_true", help="Verify gates")

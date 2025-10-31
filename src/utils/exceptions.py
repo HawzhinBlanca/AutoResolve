@@ -3,9 +3,10 @@ Standardized exception handling for AutoResolve
 Blueprint.md compliant error hierarchy
 """
 
-from typing import Optional, Dict, Any
-from fastapi import HTTPException
 import logging
+from typing import Any, Dict, Optional
+
+from fastapi import HTTPException
 
 logger = logging.getLogger(__name__)
 

@@ -115,3 +115,17 @@ echo "════════════════════════�
 
 exit $EXIT_CODE
 
+#!/bin/bash
+set -e
+
+echo "🧪 Running tests with coverage..."
+pytest tests/ \
+  --cov=src \
+  --cov-report=html \
+  --cov-report=term \
+  --cov-report=json \
+  --cov-fail-under=43 \
+  -v
+
+echo ""
+echo "📊 Coverage report generated: htmlcov/index.html"

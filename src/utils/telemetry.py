@@ -3,15 +3,15 @@ Enterprise-grade telemetry collection system for AutoResolve v3.0
 Captures ALL metrics required by blueprint compliance
 """
 
-import json
-import time
-import os
 import hashlib
-from pathlib import Path
-from typing import Dict, Any, List, Optional, Tuple
-from dataclasses import dataclass, asdict
-from datetime import datetime
+import json
 import logging
+import os
+import time
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

@@ -3,11 +3,12 @@ Memory management and OOM protection for video processing.
 Implements adaptive degradation and resource monitoring.
 """
 
-import psutil
-import torch
+import logging
 from contextlib import contextmanager
 from typing import Dict
-import logging
+
+import psutil
+import torch
 
 logger = logging.getLogger(__name__)
 

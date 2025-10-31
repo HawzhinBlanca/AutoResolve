@@ -5,20 +5,21 @@ Tests all validators, strategies, and edge cases
 NOTE: Isolated from native dependencies to prevent segfaults.
 """
 
-import pytest
 import sys
 from unittest.mock import MagicMock
+
+import pytest
 from fastapi import HTTPException
 
 # Mock any native dependencies before imports
-sys.modules['redis'] = MagicMock()
+sys.modules["redis"] = MagicMock()
 
 try:
     from src.services.security_service import (
-        SecurityService,
         CommandInjectionValidator,
         PathTraversalValidator,
         ScriptInjectionValidator,
+        SecurityService,
         SizeLimitValidator,
         get_security_service,
     )
@@ -26,12 +27,13 @@ except ModuleNotFoundError:
     # Fallback for when running from tests directory
     import sys
     from pathlib import Path
+
     sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
     from services.security_service import (
-        SecurityService,
         CommandInjectionValidator,
         PathTraversalValidator,
         ScriptInjectionValidator,
+        SecurityService,
         SizeLimitValidator,
         get_security_service,
     )
@@ -76,7 +78,7 @@ class TestCommandInjectionValidator:
     def test_custom_patterns(self):
         custom_patterns = ["custom_dangerous_pattern"]
         validator = CommandInjectionValidator(patterns=custom_patterns)
-        
+
         with pytest.raises(HTTPException):
             validator.validate("custom_dangerous_pattern in text")
 
@@ -139,7 +141,7 @@ class TestSizeLimitValidator:
     def test_rejects_oversized_field(self):
         validator = SizeLimitValidator(max_field_size=100)
         oversized_content = "x" * 101
-        
+
         with pytest.raises(HTTPException) as exc_info:
             validator.validate(oversized_content)
         assert exc_info.value.status_code == 422
@@ -152,10 +154,10 @@ class TestSizeLimitValidator:
 
     def test_custom_size_limits(self):
         validator = SizeLimitValidator(max_field_size=50)
-        
+
         # Within limit
         validator.validate("x" * 50)
-        
+
         # Over limit
         with pytest.raises(HTTPException):
             validator.validate("x" * 51)
@@ -198,11 +200,7 @@ class TestSecurityService:
 
     def test_validates_nested_structures(self):
         service = SecurityService()
-        nested_data = {
-            "level1": {
-                "level2": ["item1", "item2"]
-            }
-        }
+        nested_data = {"level1": {"level2": ["item1", "item2"]}}
         # Should extract and validate all strings
         service.validate_input(nested_data)
 
@@ -217,23 +215,24 @@ class TestSecurityService:
         service = SecurityService()
         # Create oversized dict
         oversized_dict = {f"key{i}": "x" * 1000 for i in range(1000)}
-        
+
         with pytest.raises(HTTPException) as exc_info:
             service.validate_input(oversized_dict)
         assert "request exceeds total size limit" in exc_info.value.detail.lower()
 
     def test_custom_validators(self):
         """Test dependency injection with custom validators"""
+
         class CustomValidator:
             def validate(self, content):
                 if "forbidden" in content.lower():
                     raise HTTPException(status_code=422, detail="Custom validation failed")
-        
+
         service = SecurityService(validators=[CustomValidator()])
-        
+
         # Should pass custom validation
         service.validate_input("allowed content")
-        
+
         # Should fail custom validation
         with pytest.raises(HTTPException) as exc_info:
             service.validate_input("forbidden content")
@@ -242,15 +241,15 @@ class TestSecurityService:
     def test_multiple_validators_applied(self):
         """All validators should be applied in sequence"""
         service = SecurityService()
-        
+
         # First validator should catch it
         with pytest.raises(HTTPException):
             service.validate_input("rm -rf /")
-        
+
         # Second validator should catch it
         with pytest.raises(HTTPException):
             service.validate_input("../../../etc/passwd")
-        
+
         # Third validator should catch it
         with pytest.raises(HTTPException):
             service.validate_input("<script>alert('XSS')</script>")
@@ -258,7 +257,7 @@ class TestSecurityService:
     def test_integer_and_float_extraction(self):
         """Test extraction of numeric values for validation"""
         service = SecurityService()
-        
+
         # Numeric values should be converted to strings and validated
         data = {
             "age": 25,
@@ -279,7 +278,7 @@ class TestSecurityServiceSingleton:
     def test_singleton_maintains_state(self):
         service = get_security_service()
         initial_validator_count = len(service.validators)
-        
+
         # Get again
         service2 = get_security_service()
         assert len(service2.validators) == initial_validator_count
@@ -322,4 +321,3 @@ class TestEdgeCases:
         service = SecurityService()
         mixed_list = [1, "string", 3.14, None, True, {"key": "value"}]
         service.validate_input(mixed_list)
-

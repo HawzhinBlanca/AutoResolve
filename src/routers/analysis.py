@@ -1,11 +1,13 @@
+import os
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-import os
+
+from src.ops.scenes import detect_scenes_from_video
 
 # Import the actual business logic
 from src.ops.silence import SilenceRemover
 from src.ops.transcribe import transcribe_audio
-from src.ops.scenes import detect_scenes_from_video
 
 router = APIRouter()
 

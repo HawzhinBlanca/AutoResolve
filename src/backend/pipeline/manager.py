@@ -13,9 +13,9 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 if TYPE_CHECKING:  # pragma: no cover - only for type checking
-    from src.ops.silence import SilenceRemover
     from src.broll.selector import BrollSelector
     from src.director.creative_director import analyze_video
+    from src.ops.silence import SilenceRemover
 
 logger = logging.getLogger(__name__)
 
@@ -67,9 +67,7 @@ def _get_cpu_pool() -> ThreadPoolExecutor:
     """Return (and lazily create) the shared CPU-bound executor."""
     global _CPU_POOL
     if _CPU_POOL is None:
-        _CPU_POOL = ThreadPoolExecutor(
-            max_workers=int(os.getenv("PIPELINE_CPU_WORKERS", "4"))
-        )
+        _CPU_POOL = ThreadPoolExecutor(max_workers=int(os.getenv("PIPELINE_CPU_WORKERS", "4")))
         atexit.register(_CPU_POOL.shutdown, wait=False)
     return _CPU_POOL
 
@@ -325,10 +323,11 @@ class PipelineManager:
 
     def _probe_duration(self, video_path: str) -> float:
         """Return media duration in seconds via ffprobe."""
-        from src.security.backend_security import CommandInjectionPrevention
         import json as _json
         import subprocess
         from pathlib import Path
+
+        from src.security.backend_security import CommandInjectionPrevention
 
         try:
             safe_path = CommandInjectionPrevention.sanitize_path_for_command(Path(video_path))

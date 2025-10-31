@@ -1,11 +1,13 @@
 # Blueprint3 Director Module - Continuity
 # Shot boundaries and transitions detection
 
-import numpy as np
 import configparser
 import os
 from dataclasses import dataclass
 from typing import List, Tuple
+
+import numpy as np
+
 from src.embedders.vjepa_embedder import VJEPAEmbedder
 
 CFG = configparser.ConfigParser()

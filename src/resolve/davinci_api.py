@@ -4,15 +4,15 @@ Complete DaVinci Resolve API Integration
 Full control over Resolve projects, timelines, and rendering
 """
 
-import sys
-import os
-import time
 import json
 import logging
-from typing import Dict, List, Optional, Any, Tuple
-from pathlib import Path
+import os
+import sys
+import time
 from dataclasses import dataclass
 from enum import Enum
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 

@@ -2,17 +2,18 @@
 Comprehensive tests for ResolveRemote - Full Resolve API integration
 """
 
-import pytest
-from unittest.mock import Mock, MagicMock, patch
 from pathlib import Path
+from unittest.mock import MagicMock, Mock, patch
+
+import pytest
 
 from src.resolve.resolve_remote import (
-    ResolveRemote,
-    ResolveClip,
-    ResolveMarker,
-    TimelineInfo,
-    ResolveConnectionError,
     ResolveAPIError,
+    ResolveClip,
+    ResolveConnectionError,
+    ResolveMarker,
+    ResolveRemote,
+    TimelineInfo,
 )
 
 
@@ -135,9 +136,7 @@ class TestResolveRemote:
         remote = ResolveRemote()
         remote.connect(retry=False)
 
-        timeline = remote.create_timeline(
-            "Test Timeline", frame_rate=24.0, resolution=(3840, 2160)
-        )
+        timeline = remote.create_timeline("Test Timeline", frame_rate=24.0, resolution=(3840, 2160))
 
         assert timeline == mock_timeline
         assert remote.current_timeline == mock_timeline
@@ -174,16 +173,12 @@ class TestResolveRemote:
         remote = ResolveRemote()
         remote.connect(retry=False)
 
-        marker = ResolveMarker(
-            frame=100, color="Blue", name="Test Marker", note="Test note"
-        )
+        marker = ResolveMarker(frame=100, color="Blue", name="Test Marker", note="Test note")
 
         result = remote.add_marker(mock_timeline, marker)
 
         assert result is True
-        mock_timeline.AddMarker.assert_called_once_with(
-            100, "Blue", "Test Marker", "Test note", 1
-        )
+        mock_timeline.AddMarker.assert_called_once_with(100, "Blue", "Test Marker", "Test note", 1)
 
     @patch("src.resolve.resolve_remote.ResolveRemote._import_resolve_api")
     def test_get_timeline_info(self, mock_import, mock_resolve_api):
@@ -323,9 +318,7 @@ class TestResolveMarker:
 
     def test_create_marker(self):
         """Test creating ResolveMarker"""
-        marker = ResolveMarker(
-            frame=100, color="Blue", name="Test", note="Note", duration=10
-        )
+        marker = ResolveMarker(frame=100, color="Blue", name="Test", note="Note", duration=10)
 
         assert marker.frame == 100
         assert marker.color == "Blue"

@@ -8,14 +8,14 @@ import asyncio
 import json
 import logging
 import os
+import re
 import sys
+import threading
 import time
 import traceback
-import threading
-from pathlib import Path
-from typing import Dict, List, Optional, Any
 from datetime import datetime
-import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 # Setup logging
 logging.basicConfig(
@@ -23,64 +23,69 @@ logging.basicConfig(
 )
 logger = logging.getLogger("autoresolve.backend")
 
+import shutil
+
+import uvicorn
+
+# FastAPI imports
+from fastapi import (
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    WebSocket,
+)
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, validator
+
 # APPLE-GRADE BACKEND MODULES (Phases 2-4)
-from src.backend import (
-    # Reliability (Phase 2)
-    get_websocket_manager,
-    get_task_manager,
-    get_background_scheduler,
-    TaskInfo,
-    AsyncExceptionHandler,
-    
-    # Performance (Phase 3)
-    get_timeline_optimizer,
-    get_rms_calculator,
-    get_memory_optimizer,
-    
-    # Constants (Phase 4 - eliminates duplicates)
+from src.backend import (  # Reliability (Phase 2); Performance (Phase 3); Constants (Phase 4 - eliminates duplicates); Error Handling (Phase 4)
+    API_VERSION,
+    EXPORT_DIR,
     MAX_FIELD_SIZE,
     MAX_REQUEST_SIZE,
     MAX_UPLOAD_SIZE,
+    STATIC_DIR,
     TASK_TTL_SECONDS,
     UPLOAD_DIR,
-    EXPORT_DIR,
-    STATIC_DIR,
-    API_VERSION,
-    validate_constants,
-    
-    # Error Handling (Phase 4)
+    AsyncExceptionHandler,
     ErrorHandler,
     ErrorResponse,
-    ValidationError,
     NotFoundError,
     ProcessingError,
+    TaskInfo,
+    ValidationError,
     error_handler,
+    get_background_scheduler,
+    get_memory_optimizer,
+    get_rms_calculator,
+    get_task_manager,
+    get_timeline_optimizer,
+    get_websocket_manager,
+    validate_constants,
 )
-
-# FastAPI imports
-from fastapi import FastAPI, WebSocket, HTTPException, BackgroundTasks, Request, Depends, Query, UploadFile, File
-from fastapi.responses import FileResponse, HTMLResponse
-from fastapi.staticfiles import StaticFiles
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, validator
-import uvicorn
-import shutil
 from src.security.pytector_middleware import PytectorSecurityMiddleware
-from src.services.security_service import (
-    SecurityService,
-    CommandInjectionValidator,
-    PathTraversalValidator,
-    ScriptInjectionValidator,
-    SizeLimitValidator,
-)
 from src.services.auth_service import (
     AuthenticationService,
+    BcryptHasher,
     TokenManager,
     UserRepository,
-    BcryptHasher,
 )
 from src.services.export_service import ExportServiceFactory
 from src.services.rate_limit_service import RateLimiter
+from src.services.security_service import (
+    CommandInjectionValidator,
+    PathTraversalValidator,
+    ScriptInjectionValidator,
+    SecurityService,
+    SizeLimitValidator,
+)
 
 
 # Configuration helpers
@@ -137,8 +142,7 @@ def _pytector_scan(obj: Any) -> None:
 
 # Import our modules (NO mocks permitted)
 # Local imports are deferred to avoid importing heavy ML dependencies during module import
-from src.ops.timeline_manager import timeline_manager, TimelineClip, TimePosition
-
+from src.ops.timeline_manager import TimelineClip, TimePosition, timeline_manager
 
 # Lazy heavy modules
 _silence_module = None
@@ -182,6 +186,7 @@ def _transcribe_audio(*args, **kwargs):
         _transcribe_fn = transcribe_audio
     return _transcribe_fn(*args, **kwargs)
 
+
 # App instance
 BACKEND_NAME = "autorez"
 BACKEND_VERSION = os.getenv("BACKEND_VERSION", "3.2.0")
@@ -198,24 +203,24 @@ if STATIC_DIR.exists():
 async def startup_event():
     """
     Application startup
-    
+
     PHASE 2 FIXES:
     - Start background task cleanup
     - Validate configuration
     - Initialize managers
     """
     logger.info("🚀 AutoResolve Backend starting...")
-    
+
     # Validate all constants and configuration
     if validate_constants():
         logger.info("✓ Configuration validated")
     else:
         logger.warning("⚠️ Configuration has issues (see logs)")
-    
+
     # Start background cleanup scheduler
     await _background_scheduler.start(interval_seconds=3600)  # Every hour
     logger.info("✓ Background task cleanup started")
-    
+
     logger.info(f"✓ Backend ready - Version {BACKEND_VERSION}")
 
 
@@ -223,28 +228,29 @@ async def startup_event():
 async def shutdown_event():
     """
     Application shutdown
-    
+
     PHASE 2 FIXES:
     - Stop background tasks
     - Close all WebSockets
     - Cleanup resources
     """
     logger.info("🛑 AutoResolve Backend shutting down...")
-    
+
     # Stop background scheduler
     await _background_scheduler.stop()
     logger.info("✓ Background tasks stopped")
-    
+
     # Close all WebSocket connections
     closed_count = await _websocket_manager.close_all()
     logger.info(f"✓ Closed {closed_count} WebSocket connections")
-    
+
     # Final cleanup
     stats = _task_manager.get_stats()
     logger.info(f"✓ Task stats: {stats['total_tasks']} tasks, {stats['eviction_count']} evicted")
-    
+
     logger.info("✓ Shutdown complete")
     logger.info(f"Mounted static files from {STATIC_DIR}")
+
 
 # Mount centralized security middleware (strict)
 # Strict in all environments to satisfy enterprise blueprint;
@@ -275,16 +281,16 @@ app.add_middleware(
 )
 
 
-# Security imports - Must import before using
-from src.security.backend_security import (
-    validate_production_secrets,
-    get_path_security,
-    get_upload_validator,
-    CommandInjectionPrevention,
-)
-
 # Pipeline imports
 from src.backend.pipeline.manager import PipelineManager
+
+# Security imports - Must import before using
+from src.security.backend_security import (
+    CommandInjectionPrevention,
+    get_path_security,
+    get_upload_validator,
+    validate_production_secrets,
+)
 
 # SECURITY FIX: Enhanced secret validation with entropy checking
 try:
@@ -304,8 +310,10 @@ class _TaskDict(dict):
     Backwards-compatible task dict that uses LRUTaskManager
     Allows existing code like state.tasks[id] = {...} to work
     """
+
     def __getitem__(self, key):
         import asyncio
+
         try:
             loop = asyncio.get_running_loop()
             # In async context - return a future or empty dict
@@ -313,35 +321,40 @@ class _TaskDict(dict):
         except RuntimeError:
             task = asyncio.run(_task_manager.get_task(key))
             return task.to_dict() if task else {}
-    
+
     def __setitem__(self, key, value):
         import asyncio
+
         try:
             loop = asyncio.get_running_loop()
-            asyncio.create_task(_task_manager.add_task(
-                key,
-                TaskInfo(
-                    task_id=key,
-                    status=value.get("status", "pending"),
-                    progress=value.get("progress", 0.0),
-                    result=value.get("result"),
-                    error=value.get("error"),
-                    message=value.get("message", "")
+            asyncio.create_task(
+                _task_manager.add_task(
+                    key,
+                    TaskInfo(
+                        task_id=key,
+                        status=value.get("status", "pending"),
+                        progress=value.get("progress", 0.0),
+                        result=value.get("result"),
+                        error=value.get("error"),
+                        message=value.get("message", ""),
+                    ),
                 )
-            ))
+            )
         except RuntimeError:
-            asyncio.run(_task_manager.add_task(
-                key,
-                TaskInfo(
-                    task_id=key,
-                    status=value.get("status", "pending"),
-                    progress=value.get("progress", 0.0),
-                    result=value.get("result"),
-                    error=value.get("error"),
-                    message=value.get("message", "")
+            asyncio.run(
+                _task_manager.add_task(
+                    key,
+                    TaskInfo(
+                        task_id=key,
+                        status=value.get("status", "pending"),
+                        progress=value.get("progress", 0.0),
+                        result=value.get("result"),
+                        error=value.get("error"),
+                        message=value.get("message", ""),
+                    ),
                 )
-            ))
-    
+            )
+
     def get(self, key, default=None):
         try:
             result = self[key]
@@ -353,6 +366,7 @@ class _TaskDict(dict):
 # Global state - PHASE 2: Uses new managers
 class AppState:
     """Application state with Phase 2 memory leak fixes"""
+
     def __init__(self):
         self.tasks = _TaskDict()  # PHASE 2: Wrapper around LRUTaskManager
         self.websockets = set()  # Deprecated (use _websocket_manager directly)
@@ -408,7 +422,7 @@ async def websocket_endpoint(websocket: WebSocket):
         client_id = f"ws_{id(websocket)}_{time.time()}"
 
         await websocket.accept()
-        
+
         # PHASE 2 FIX: Thread-safe WebSocket management
         await _websocket_manager.add(websocket)
 
@@ -449,10 +463,10 @@ async def websocket_endpoint(websocket: WebSocket):
     finally:
         # PHASE 2 FIX: Thread-safe WebSocket cleanup
         await _websocket_manager.remove(websocket)
-        
+
         if client_id:
             logger.info(f"WebSocket {client_id} disconnected")
-        
+
         try:
             await websocket.close()
         except Exception:  # pylint: disable=broad-except
@@ -477,18 +491,18 @@ _upload_validator_service = get_upload_validator()
 def validate_video_path(path: str) -> str:
     """
     Validate and sanitize video path with TOCTOU prevention
-    
+
     SECURITY FIX:
     - Atomic validation prevents race conditions
     - No hardcoded paths (/Users/hawzhin removed)
     - Uses environment variables for configuration
     """
     is_valid, resolved_path, error = _path_security_manager.validate_path(path)
-    
+
     if not is_valid:
         logger.error(f"Path validation failed: {error}")
         raise HTTPException(status_code=422, detail=f"Invalid video path: {error}")
-    
+
     return str(resolved_path)
 
 
@@ -529,8 +543,9 @@ _token_lock = threading.Lock()
 
 
 def _issue_tokens(username: str) -> Dict[str, Any]:
-    import jwt  # type: ignore
     from datetime import timedelta
+
+    import jwt  # type: ignore
 
     now = datetime.utcnow()
     secret = os.getenv("JWT_SECRET")
@@ -565,6 +580,7 @@ def _verify_password(username: str, password: str) -> bool:
     # Users JSON from env: [{"username":"u","password_hash":"$2b$..."}]
     try:
         import json as _json
+
         import bcrypt  # type: ignore
 
         users_json = os.getenv("USERS_CREDENTIALS_JSON", "[]")
@@ -581,7 +597,7 @@ async def auth_login(request: Request, payload: AuthRequest):
     # Rate limit check (5 attempts per minute via RateLimitService)
     client_id = _rate_limiter.get_client_id(request)
     _rate_limiter.check_rate_limit(client_id, "auth_login")
-    
+
     _pytector_scan(payload.model_dump())
 
     # Add delay to slow down brute force attempts (handled by AuthService)
@@ -615,10 +631,10 @@ async def auth_refresh(request: Request, body: Optional[RefreshRequest] = None):
         authz = request.headers.get("Authorization", "")
         if authz.startswith("Bearer "):
             refresh_token = authz.split(" ", 1)[1].strip()
-    
+
     if not refresh_token:
         raise HTTPException(status_code=401, detail="Refresh token required")
-    
+
     try:
         result = _auth_service.refresh_token(refresh_token)
         return {
@@ -636,7 +652,7 @@ async def auth_refresh(request: Request, body: Optional[RefreshRequest] = None):
 async def broadcast_update(data: Dict):
     """
     Broadcast update to all connected WebSocket clients
-    
+
     PHASE 2 FIX: Uses ThreadSafeWebSocketManager
     Fixes race condition in concurrent broadcasts
     """
@@ -663,7 +679,20 @@ class _LazyBrollSelector:
         return self._selector.select_broll(*args, **kwargs)
 
 
-pipeline_manager = PipelineManager(state, _pipeline_broadcast, broll_selector=_LazyBrollSelector())
+_pipeline_manager_instance = None
+
+
+def get_pipeline_manager() -> PipelineManager:
+    global _pipeline_manager_instance
+    if _pipeline_manager_instance is None:
+        _pipeline_manager_instance = PipelineManager(
+            state,
+            _pipeline_broadcast,
+            silence_remover=_get_silence_remover(),
+            director_fn=_get_director_analyzer(),
+            broll_selector=_LazyBrollSelector(),
+        )
+    return _pipeline_manager_instance
 
 
 # API Routes
@@ -711,13 +740,16 @@ async def root():
     else:
         # Fallback to JSON API info
         from fastapi.responses import JSONResponse
-        return JSONResponse({
-            "name": "AutoResolve Backend",
-            "version": "3.0.0",
-            "status": "running",
-            "uptime": str(datetime.now() - state.telemetry["start_time"]),
-            "processed_videos": state.telemetry["processed_videos"],
-        })
+
+        return JSONResponse(
+            {
+                "name": "AutoResolve Backend",
+                "version": "3.0.0",
+                "status": "running",
+                "uptime": str(datetime.now() - state.telemetry["start_time"]),
+                "processed_videos": state.telemetry["processed_videos"],
+            }
+        )
 
 
 @app.get("/version")
@@ -741,7 +773,7 @@ async def health_check():
 async def upload_video(file: UploadFile = File(...)):
     """
     Upload a video file for processing
-    
+
     SECURITY FIXES:
     - File size validation (prevents DoS)
     - Content-type validation (prevents malicious files)
@@ -750,45 +782,44 @@ async def upload_video(file: UploadFile = File(...)):
     """
     if not file.filename:
         raise HTTPException(status_code=400, detail="No file provided")
-    
+
     # Read first chunk for validation (2KB for MIME detection)
     file_content = await file.read(2048)
     await file.seek(0)  # Reset for full read later
-    
+
     # Get file size
     await file.seek(0, 2)  # Seek to end
     file_size = await file.tell()
     await file.seek(0)  # Reset
-    
+
     # SECURITY: Comprehensive upload validation
     is_valid, sanitized_filename, error = _upload_validator_service.validate_upload(
-        file.filename,
-        file_size,
-        file_content
+        file.filename, file_size, file_content
     )
-    
+
     if not is_valid:
         logger.warning(f"Upload validation failed: {error}")
         raise HTTPException(status_code=400, detail=f"Upload validation failed: {error}")
-    
+
     # Create uploads directory
     upload_dir = _ensure_dir("UPLOAD_DIR", "uploads").resolve()
-    
+
     # Generate cryptographically safe filename
     from src.security.backend_security import UploadValidator
+
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     unique_filename = f"{timestamp}_{sanitized_filename}"
     file_path = upload_dir / unique_filename
-    
+
     # Ensure path is within upload directory (defense in depth)
     if not file_path.resolve().is_relative_to(upload_dir):
         raise HTTPException(status_code=500, detail="Internal error: invalid file path")
-    
+
     # Save file with size limit enforcement
     try:
         bytes_written = 0
         max_size = 500 * 1024 * 1024  # 500MB
-        
+
         with file_path.open("wb") as buffer:
             while chunk := await file.read(8192):  # 8KB chunks
                 bytes_written += len(chunk)
@@ -797,20 +828,20 @@ async def upload_video(file: UploadFile = File(...)):
                     file_path.unlink(missing_ok=True)
                     raise HTTPException(status_code=413, detail="File too large")
                 buffer.write(chunk)
-        
+
         logger.info(f"✓ Uploaded file: {file_path} ({bytes_written / (1024*1024):.1f}MB)")
         return {
             "status": "success",
             "filename": unique_filename,
             "path": str(file_path),
-            "size": bytes_written
+            "size": bytes_written,
         }
-    
+
     except Exception as e:
         # Cleanup on error
         if file_path.exists():
             file_path.unlink(missing_ok=True)
-        
+
         logger.error(f"Upload failed: {e}")
         if isinstance(e, HTTPException):
             raise
@@ -1125,11 +1156,11 @@ async def start_pipeline(
     background_tasks: BackgroundTasks,
 ):
     """Start video processing pipeline using RateLimitService"""
-    
+
     # Rate limit check (10 requests per minute via RateLimitService)
     client_id = _rate_limiter.get_client_id(request)
     _rate_limiter.check_rate_limit(client_id, "pipeline_start")
-    
+
     _pytector_scan(processing_request.model_dump())
     from uuid import uuid4
 
@@ -1225,7 +1256,7 @@ async def export_fcpxml(task_id: str, _: None = Depends(_require_authorized)):
     """Export timeline as FCPXML using ExportService (refactored)"""
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", task_id or ""):
         raise HTTPException(status_code=400, detail="invalid task_id")
-        
+
     if task_id not in state.tasks:
         raise HTTPException(status_code=404, detail="Task not found")
 
@@ -1235,15 +1266,15 @@ async def export_fcpxml(task_id: str, _: None = Depends(_require_authorized)):
 
     export_dir = _ensure_dir("EXPORT_DIR", "exports")
     fcpxml_path = export_dir / f"{task_id}.fcpxml"
-    
+
     try:
         timeline = task["result"].get("timeline_data", [])
         fps = int(task.get("result", {}).get("fps", 30) or 30)
-        
+
         # Use ExportService
         exporter = ExportServiceFactory.create_exporter("fcpxml")
         result = exporter.export(timeline, fcpxml_path, fps=fps)
-        
+
         return {"status": result["status"], "format": "fcpxml", "path": str(fcpxml_path)}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"FCPXML export failed: {e}")
@@ -1266,7 +1297,7 @@ async def export_edl(task_id: str, _: None = Depends(_require_authorized)):
     # Use ExportServiceFactory
     export_dir = _ensure_dir("EXPORT_DIR", "exports").resolve()
     edl_path = export_dir / f"{task_id}.edl"
-    
+
     # Ensure output stays within export_dir
     if export_dir not in edl_path.resolve().parents:
         raise HTTPException(status_code=400, detail="invalid export path")
@@ -1274,11 +1305,11 @@ async def export_edl(task_id: str, _: None = Depends(_require_authorized)):
     try:
         timeline = task.get("result", {}).get("timeline_data", [])
         fps = int(task.get("result", {}).get("fps", 30) or 30)
-        
+
         # Use ExportService
         exporter = ExportServiceFactory.create_exporter("edl")
         result = exporter.export(timeline, edl_path, fps=fps)
-        
+
         return {"status": result["status"], "format": "edl", "file": edl_path.name}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"EDL export failed: {e}")
@@ -1289,16 +1320,16 @@ async def export_edl(task_id: str, _: None = Depends(_require_authorized)):
 async def download_edl(task_id: str, request: Request, _: None = Depends(_require_authorized)):
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", task_id or ""):
         raise HTTPException(status_code=400, detail="invalid task_id")
-    
+
     # Rate limit check (5 downloads per minute via RateLimitService)
     client_id = _rate_limiter.get_client_id(request)
     _rate_limiter.check_rate_limit(client_id, "download")
-    
+
     export_dir = _ensure_dir("EXPORT_DIR", "exports").resolve()
     edl_path = (export_dir / f"{task_id}.edl").resolve()
     if export_dir not in edl_path.parents or not edl_path.exists():
         raise HTTPException(status_code=404, detail="EDL not found")
-    
+
     logger.info(f"EDL download {task_id} by {client_id}")
     return FileResponse(str(edl_path), media_type="text/plain", filename=edl_path.name)
 
@@ -1307,16 +1338,16 @@ async def download_edl(task_id: str, request: Request, _: None = Depends(_requir
 async def download_fcpxml(task_id: str, request: Request, _: None = Depends(_require_authorized)):
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", task_id or ""):
         raise HTTPException(status_code=400, detail="invalid task_id")
-    
+
     # Rate limit check (5 downloads per minute via RateLimitService)
     client_id = _rate_limiter.get_client_id(request)
     _rate_limiter.check_rate_limit(client_id, "download")
-    
+
     export_dir = _ensure_dir("EXPORT_DIR", "exports").resolve()
     xml_path = (export_dir / f"{task_id}.fcpxml").resolve()
     if export_dir not in xml_path.parents or not xml_path.exists():
         raise HTTPException(status_code=404, detail="FCPXML not found")
-    
+
     logger.info(f"FCPXML download {task_id} by {client_id}")
     return FileResponse(str(xml_path), media_type="application/xml", filename=xml_path.name)
 
@@ -1667,11 +1698,11 @@ async def load_timeline(request: Dict[str, str], _: None = Depends(_require_api_
 async def list_timelines(
     page: int = Query(1, ge=1, description="Page number (starts at 1)"),
     page_size: int = Query(20, ge=1, le=100, description="Items per page (1-100)"),
-    _: None = Depends(_require_api_key)
+    _: None = Depends(_require_api_key),
 ):
     """
     List saved timelines with pagination
-    
+
     PERFORMANCE FIX:
     - Pagination prevents OOM with many timelines
     - Sorted by modification time (newest first)
@@ -1684,15 +1715,15 @@ async def list_timelines(
         all_files = sorted(
             timeline_dir.glob("*.json"),
             key=lambda f: f.stat().st_mtime,
-            reverse=True  # Newest first
+            reverse=True,  # Newest first
         )
-        
+
         total_count = len(all_files)
-        
+
         # Calculate pagination
         start_idx = (page - 1) * page_size
         end_idx = start_idx + page_size
-        
+
         # Get files for current page
         page_files = all_files[start_idx:end_idx]
 
@@ -1701,13 +1732,15 @@ async def list_timelines(
             try:
                 with open(timeline_file, "r") as f:
                     data = json.load(f)
-                    timelines.append({
+                    timelines.append(
+                        {
                             "project_name": data.get("project_name", timeline_file.stem),
                             "saved_at": data.get("saved_at"),
                             "clips_count": len(data.get("clips", [])),
                             "file_name": timeline_file.name,
-                        "file_size_mb": round(timeline_file.stat().st_size / (1024 * 1024), 2),
-                    })
+                            "file_size_mb": round(timeline_file.stat().st_size / (1024 * 1024), 2),
+                        }
+                    )
             except Exception as e:
                 logger.warning(f"Could not read timeline {timeline_file}: {e}")
 
@@ -1723,7 +1756,7 @@ async def list_timelines(
                 "total_pages": total_pages,
                 "has_next": page < total_pages,
                 "has_prev": page > 1,
-            }
+            },
         }
     except Exception as e:
         logger.error(f"Failed to list timelines: {e}")
@@ -1876,9 +1909,10 @@ async def export_mp4(payload: MP4ExportRequest, _: None = Depends(_require_autho
         raise HTTPException(status_code=500, detail=str(e))
 
 
+import atexit
+
 # Graceful shutdown handling
 import signal
-import atexit
 
 
 def cleanup_on_exit():

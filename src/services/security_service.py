@@ -3,10 +3,11 @@ Security Service - Enterprise-grade security validation with strategy pattern
 Follows SRP, Strategy Pattern, and DRY principles
 """
 
+import logging
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional
+
 from fastapi import HTTPException
-import logging
 
 from src.config.constants import (
     MAX_FIELD_SIZE_BYTES,
@@ -90,7 +91,9 @@ class SizeLimitValidator(SecurityValidator):
     """Validates content size to prevent DoS"""
 
     def __init__(
-        self, max_field_size: int = MAX_FIELD_SIZE_BYTES, max_request_size: int = MAX_REQUEST_SIZE_BYTES
+        self,
+        max_field_size: int = MAX_FIELD_SIZE_BYTES,
+        max_request_size: int = MAX_REQUEST_SIZE_BYTES,
     ):
         self.max_field_size = max_field_size
         self.max_request_size = max_request_size
@@ -168,9 +171,7 @@ class SecurityService:
             ]
 
         if isinstance(data, list):
-            return [
-                str(item) for item in data if item and isinstance(item, (str, int, float))
-            ]
+            return [str(item) for item in data if item and isinstance(item, (str, int, float))]
 
         return []
 
@@ -201,4 +202,3 @@ def get_security_service() -> SecurityService:
     if _security_service is None:
         _security_service = SecurityService()
     return _security_service
-

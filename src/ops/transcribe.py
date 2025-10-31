@@ -9,9 +9,10 @@ Uses faster-whisper per blueprint, reads [transcribe] from conf/ops.ini,
 and emits exact schema: {"language":"en","segments":[{"t0":...}],"meta":{"rtf":...}}
 """
 import configparser
-import time
 import os
+import time
 from typing import Optional
+
 from faster_whisper import WhisperModel
 
 CFG = configparser.ConfigParser()

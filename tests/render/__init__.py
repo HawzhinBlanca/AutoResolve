@@ -1,2 +1,1 @@
 """Render tests package"""
-

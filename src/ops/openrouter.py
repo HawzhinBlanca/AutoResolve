@@ -3,13 +3,15 @@ OpenRouter client for AutoResolve v3.0
 ADR: Augments local processing with LLM intelligence. Never replaces core embeddings.
 """
 
-import os
-import json
 import hashlib
+import json
+import os
 import time
 from pathlib import Path
-from typing import Optional, Dict, List
+from typing import Dict, List, Optional
+
 from openai import OpenAI
+
 from src.security.bedrock_guardrails import validate_content_safety
 from src.security.pytector_wrapper import scan_strict
 

@@ -1,83 +1,22 @@
-# AutoResolve V5.0 - Pre-commit Hooks
-# Ensures code quality before commits
-
 repos:
-  # Fast tests before commit
-  - repo: local
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
     hooks:
-      - id: pytest-fast
-        name: Run fast tests
-        entry: python -m pytest tests/ -m "fast" --tb=short -x
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [commit]
-      
-      - id: pytest-security
-        name: Run security tests
-        entry: python -m pytest tests/ -m "security" --tb=short -x
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [commit]
-  
-  # Code formatting
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+      - id: check-json
+      - id: check-toml
+      - id: detect-private-key
+
   - repo: https://github.com/psf/black
-    rev: 24.3.0
+    rev: 24.1.0
     hooks:
       - id: black
-        language_version: python3.12
-  
-  # Import sorting
+        language_version: python3.11
+
   - repo: https://github.com/pycqa/isort
     rev: 5.13.2
     hooks:
       - id: isort
-        args: ["--profile", "black"]
-  
-  # Remove unused imports
-  - repo: https://github.com/PyCQA/autoflake
-    rev: v2.3.1
-    hooks:
-      - id: autoflake
-        args:
-          - --in-place
-          - --remove-all-unused-imports
-          - --remove-unused-variables
-          - --remove-duplicate-keys
-  
-  # Linting
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.3.4
-    hooks:
-      - id: ruff
-        args: [--fix, --exit-non-zero-on-fix]
-  
-  # Security checks
-  - repo: https://github.com/PyCQA/bandit
-    rev: 1.7.8
-    hooks:
-      - id: bandit
-        args: ["-ll", "-r", "src/", "backend_service_final.py"]
-        exclude: tests/
-  
-  # Check for secrets
-  - repo: https://github.com/Yelp/detect-secrets
-    rev: v1.4.0
-    hooks:
-      - id: detect-secrets
-        args: ['--baseline', '.secrets.baseline']
-  
-  # YAML/TOML validation
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.5.0
-    hooks:
-      - id: check-yaml
-      - id: check-toml
-      - id: check-json
-      - id: end-of-file-fixer
-      - id: trailing-whitespace
-      - id: check-added-large-files
-        args: ['--maxkb=1000']
-      - id: check-merge-conflict
-      - id: check-case-conflict

@@ -1,15 +1,16 @@
-import logging
 import asyncio
+import configparser
+import json
+import logging
+import os
 import subprocess
-from typing import Optional, List, Tuple, Union
+import tempfile
+import time
+import wave
+from typing import List, Optional, Tuple, Union
+
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
-import configparser
-import time
-import os
-import json
-import tempfile
-import wave
 
 logger = logging.getLogger(__name__)
 
@@ -145,10 +146,9 @@ class SilenceRemover:
 
                 # Convert speech_windows tuples to dict format for API compatibility
                 keep_windows_dicts = [
-                    {"start": float(start), "end": float(end)}
-                    for start, end in speech_windows
+                    {"start": float(start), "end": float(end)} for start, end in speech_windows
                 ]
-                
+
                 result = {
                     "keep_windows": keep_windows_dicts,
                     "silence_segments": self._get_silence_segments(speech_windows, total_duration),
@@ -182,19 +182,19 @@ class SilenceRemover:
         """
         Sync wrapper for backward compatibility.
         DEPRECATED: Use remove_silence_async() in async contexts.
-        
+
         This method uses a thread pool to bridge sync->async safely.
         """
-        import warnings
         import concurrent.futures
-        
+        import warnings
+
         warnings.warn(
             "remove_silence() is deprecated for async contexts. "
             "Use 'await remove_silence_async()' instead for better performance.",
             DeprecationWarning,
-            stacklevel=2
+            stacklevel=2,
         )
-        
+
         # Check if we're in an async context
         try:
             loop = asyncio.get_running_loop()

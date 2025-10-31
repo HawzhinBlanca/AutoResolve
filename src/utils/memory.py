@@ -1,13 +1,14 @@
-import psutil
-import torch
-import time
-import random
-import numpy as np
 import json
 import os
-from pathlib import Path
+import random
+import time
 from dataclasses import dataclass
-from typing import Dict, Any
+from pathlib import Path
+from typing import Any, Dict
+
+import numpy as np
+import psutil
+import torch
 
 
 @dataclass
@@ -140,9 +141,10 @@ def enforce_budget(b: Budget, device: str, aggressive: bool = True):
     return changes, b
 
 
+import json
+
 # --- Telemetry (lightweight JSONL) ---
 import os
-import json
 
 
 def get_budget() -> Budget:
@@ -197,10 +199,11 @@ def collect_real_metrics() -> Dict[str, float]:
     Collect comprehensive real metrics for gates verification
     This replaces the hardcoded default metrics
     """
-    import tempfile
     import subprocess
-    from src.ops.transcribe import Transcriber
+    import tempfile
+
     from src.ops.silence import SilenceRemover
+    from src.ops.transcribe import Transcriber
 
     # Create a test video for benchmarking
     test_video = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)

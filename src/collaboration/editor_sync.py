@@ -5,22 +5,23 @@ Real-time multi-user editing with conflict resolution and version control
 """
 
 import asyncio
-import json
-import uuid
-import time
-from typing import Dict, List, Optional, Set, Any, Tuple
-from dataclasses import dataclass, asdict
-from enum import Enum
-from datetime import datetime
-import logging
+import difflib
 import hashlib
+import json
+import logging
+import pickle
+import sqlite3
+import time
+import uuid
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from enum import Enum
 from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
+
 import aioredis
 import websockets
 from websockets.server import WebSocketServerProtocol
-import sqlite3
-import difflib
-import pickle
 
 logger = logging.getLogger(__name__)
 
@@ -269,7 +270,7 @@ class VersionControl:
 
             cursor.execute(
                 """
-                CREATE INDEX IF NOT EXISTS idx_timeline_versions 
+                CREATE INDEX IF NOT EXISTS idx_timeline_versions
                 ON timeline_versions(timeline_id, version_number)
             """
             )
@@ -290,7 +291,7 @@ class VersionControl:
             cursor = conn.cursor()
             cursor.execute(
                 """
-                SELECT MAX(version_number) FROM timeline_versions 
+                SELECT MAX(version_number) FROM timeline_versions
                 WHERE timeline_id = ?
             """,
                 (timeline_id,),
@@ -302,7 +303,7 @@ class VersionControl:
             # Get parent version
             cursor.execute(
                 """
-                SELECT version_id FROM timeline_versions 
+                SELECT version_id FROM timeline_versions
                 WHERE timeline_id = ? AND version_number = ?
             """,
                 (timeline_id, version_number - 1),
@@ -381,7 +382,7 @@ class VersionControl:
             cursor = conn.cursor()
             cursor.execute(
                 """
-                SELECT * FROM timeline_versions 
+                SELECT * FROM timeline_versions
                 WHERE timeline_id = ?
                 ORDER BY version_number DESC
             """,

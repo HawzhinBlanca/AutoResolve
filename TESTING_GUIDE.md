@@ -198,10 +198,10 @@ def test_caption_generator_creates_subtitles():
     # Arrange - Set up test data and mocks
     generator = AutoCaptionGenerator()
     video_file = "tests/fixtures/test_video.mp4"
-    
+
     # Act - Execute the code being tested
     result = generator.generate_captions(video_file)
-    
+
     # Assert - Verify the expected outcome
     assert result["success"]
     assert len(result["captions"]) > 0
@@ -245,7 +245,7 @@ from unittest.mock import Mock, patch, MagicMock
 def test_auto_caption_without_resolve(mock_get_resolve):
     mock_resolve = Mock()
     mock_get_resolve.return_value = mock_resolve
-    
+
     generator = AutoCaptionGenerator()
     # Test logic without actual Resolve
 
@@ -254,7 +254,7 @@ def test_auto_caption_without_resolve(mock_get_resolve):
 def test_scene_detector_without_models(mock_clip):
     mock_model = Mock()
     mock_clip.return_value = mock_model
-    
+
     detector = SceneDetector()
     # Test logic without loading actual models
 ```
@@ -532,7 +532,7 @@ def test_division():
     assert divide(10, 2) == 5     # Normal case
     assert divide(10, 3) == 3.33  # Fractional result
     assert divide(0, 5) == 0      # Zero dividend
-    
+
     with pytest.raises(ZeroDivisionError):
         divide(10, 0)             # Zero divisor
 ```
@@ -589,4 +589,3 @@ def test_caption_generator_handles_multiple_speakers():
 ---
 
 **Happy Testing! 🧪** Quality over speed, always. 🏆
-

@@ -3,10 +3,12 @@ import logging
 logger = logging.getLogger(__name__)
 
 import json
+
 import numpy as np
-from src.embedders.vjepa_embedder import VJEPAEmbedder
-from src.embedders.clip_embedder import CLIPEmbedder
+
 from src.align.align_vjepa_to_clip import fit_linear_head_kfold, project
+from src.embedders.clip_embedder import CLIPEmbedder
+from src.embedders.vjepa_embedder import VJEPAEmbedder
 from src.eval.bootstrap_ci import bootstrap_ci
 from src.utils.common import cos
 

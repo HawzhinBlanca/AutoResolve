@@ -3,10 +3,10 @@ Feature flags and configuration for AutoResolve v4.0
 Centralized configuration for new smart features
 """
 
-from typing import Dict, Any, Optional
-from dataclasses import dataclass, field
-import os
 import logging
+import os
+from dataclasses import dataclass, field
+from typing import Any, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -170,12 +170,8 @@ class FeaturesConfig:
         config.enable_beat_sync = os.getenv("ENABLE_BEAT_SYNC", "true").lower() == "true"
 
         # Performance from env
-        config.max_parallel_jobs = int(
-            os.getenv("MAX_PARALLEL_JOBS", config.max_parallel_jobs)
-        )
-        config.verbose_logging = (
-            os.getenv("VERBOSE_LOGGING", "false").lower() == "true"
-        )
+        config.max_parallel_jobs = int(os.getenv("MAX_PARALLEL_JOBS", config.max_parallel_jobs))
+        config.verbose_logging = os.getenv("VERBOSE_LOGGING", "false").lower() == "true"
 
         logger.info(f"Loaded FeaturesConfig from environment: {config}")
         return config

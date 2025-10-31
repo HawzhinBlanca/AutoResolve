@@ -4,17 +4,18 @@ Advanced Motion Tracking and Stabilization System
 Implements optical flow, feature tracking, and AI-powered stabilization
 """
 
+import json
+import logging
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
 import cv2
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from typing import Dict, List, Optional, Tuple, Any
-from dataclasses import dataclass
-from enum import Enum
-import logging
-from pathlib import Path
-import json
 
 logger = logging.getLogger(__name__)
 

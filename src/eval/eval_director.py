@@ -10,10 +10,11 @@ As per Blueprint.md lines 20-23
 
 import json
 import sys
-import numpy as np
+import time
 from pathlib import Path
 from typing import Dict, List, Tuple
-import time
+
+import numpy as np
 
 
 def calculate_iou(pred: Tuple[float, float], true: Tuple[float, float]) -> float:

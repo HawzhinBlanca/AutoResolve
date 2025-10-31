@@ -1,9 +1,10 @@
-import logging
 import json
-import time
+import logging
 import os
 import sys
-from src.utils.common import set_global_seed, iou
+import time
+
+from src.utils.common import iou, set_global_seed
 
 logger = logging.getLogger(__name__)
 

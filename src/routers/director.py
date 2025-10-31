@@ -1,6 +1,7 @@
+from typing import Any, Dict, List
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from typing import List, Dict, Any
 
 router = APIRouter()
 
@@ -42,8 +43,9 @@ async def plan_edits(context: PlanContext):
     - Blueprint Ref: Section 6 - AIDirector
     - REAL IMPLEMENTATION - NO MOCKS
     """
-    import numpy as np
     from pathlib import Path
+
+    import numpy as np
 
     # Extract video path from context
     video_path = context.context.get("video_path")
@@ -53,8 +55,8 @@ async def plan_edits(context: PlanContext):
     # Real feature extraction using numpy/scipy
     try:
         # Analyze video for real metrics
-        import subprocess
         import json
+        import subprocess
 
         # Get video duration using ffprobe
         probe_cmd = [

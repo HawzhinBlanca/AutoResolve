@@ -1,2 +1,1 @@
 """Thumbnails tests package"""
-

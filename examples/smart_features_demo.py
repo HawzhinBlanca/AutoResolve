@@ -13,18 +13,18 @@ Features demonstrated:
 """
 
 import logging
-from pathlib import Path
 import sys
+from pathlib import Path
 
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.resolve.resolve_remote import ResolveRemote, ResolveClip, ResolveMarker
-from src.director.transcript_director import TranscriptDirector
-from src.audio.beat_detector import BeatDetector
 from src.ai.face_framing import FaceFramer
+from src.audio.beat_detector import BeatDetector
 from src.director.chapter_generator import ChapterGenerator
-from src.ops.multicam_sync import MultiCamSync, CameraClip
+from src.director.transcript_director import TranscriptDirector
+from src.ops.multicam_sync import CameraClip, MultiCamSync
+from src.resolve.resolve_remote import ResolveClip, ResolveMarker, ResolveRemote
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -60,8 +60,7 @@ def demo_resolve_remote():
             # Get timeline info
             info = remote.get_timeline_info(timeline)
             logger.info(
-                f"Timeline: {info.name} - "
-                f"{info.width}x{info.height} @ {info.frame_rate}fps"
+                f"Timeline: {info.name} - " f"{info.width}x{info.height} @ {info.frame_rate}fps"
             )
 
             # Add markers
@@ -188,7 +187,10 @@ def demo_beat_sync():
     from src.audio.beat_detector import Beat, BeatAnalysis
 
     # Create mock beats
-    beats = [Beat(time=i * 0.5, strength=0.8 + (i % 3) * 0.1, tempo=120.0, bar_position=(i % 4) + 1) for i in range(40)]
+    beats = [
+        Beat(time=i * 0.5, strength=0.8 + (i % 3) * 0.1, tempo=120.0, bar_position=(i % 4) + 1)
+        for i in range(40)
+    ]
 
     analysis = BeatAnalysis(
         beats=beats, tempo=120.0, tempo_confidence=0.95, total_beats=40, duration=20.0

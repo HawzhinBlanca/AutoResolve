@@ -45,14 +45,14 @@
 ```python
 def test_feature_does_something():
     """Every test follows Arrange-Act-Assert pattern"""
-    
+
     # Arrange - Set up test data and mocks
     user = create_test_user()
     service = AuthService()
-    
+
     # Act - Execute the code being tested
     result = service.authenticate(user.username, "password123")
-    
+
     # Assert - Verify expected outcome
     assert result["success"] is True
     assert "access_token" in result
@@ -86,12 +86,12 @@ def my_test():
 def test_complex_scenario():
     """
     Test that the system handles edge case X correctly.
-    
+
     Given: A video with multiple audio tracks
     When: Processing silence detection
     Then: Each track should be analyzed independently
     And: Results should be merged correctly
-    
+
     This is a regression test for issue #123.
     """
     pass
@@ -137,11 +137,11 @@ def test_calculate_discount():
 def test_user_registration_flow():
     # Register user
     user_id = register_user("john@example.com")
-    
+
     # Verify in database
     user = db.get_user(user_id)
     assert user.email == "john@example.com"
-    
+
     # Verify email sent
     assert email_service.sent_count == 1
 
@@ -251,11 +251,11 @@ def temp_workspace(tmp_path):
    def test_division_by_zero():
        with pytest.raises(ZeroDivisionError):
            divide(10, 0)
-   
+
    def test_empty_input():
        result = process_text("")
        assert result == ""
-   
+
    def test_null_input():
        result = process_user(None)
        assert result is None
@@ -266,7 +266,7 @@ def temp_workspace(tmp_path):
    def test_pagination_first_page():
        result = get_page(1)
        assert result["page"] == 1
-   
+
    def test_pagination_last_page():
        result = get_page(999999)
        assert result["page"] == result["total_pages"]
@@ -277,7 +277,7 @@ def temp_workspace(tmp_path):
    def test_sql_injection_prevented():
        result = db.query(user_input="'; DROP TABLE users; --")
        # Should not execute malicious SQL
-   
+
    def test_xss_sanitized():
        result = sanitize("<script>alert('xss')</script>")
        assert "<script>" not in result
@@ -330,7 +330,7 @@ def test_scene_detection_without_model(mock_clip):
     mock_model = Mock()
     mock_model.encode_image.return_value = np.zeros(512)
     mock_clip.return_value = mock_model
-    
+
     detector = SceneDetector()
     result = detector.detect("image.jpg")
     assert result is not None
@@ -341,16 +341,16 @@ def mock_resolve():
     resolve = Mock()
     project = Mock()
     timeline = Mock()
-    
+
     resolve.GetProjectManager().GetCurrentProject.return_value = project
     project.GetCurrentTimeline.return_value = timeline
-    
+
     return resolve
 
 def test_caption_with_mock_resolve(mock_resolve):
     generator = AutoCaptionGenerator(resolve=mock_resolve)
     generator.add_caption("Hello World", 0, 2)
-    
+
     # Verify Resolve API was called
     mock_resolve.GetProjectManager().GetCurrentProject.assert_called()
 ```
@@ -426,10 +426,10 @@ def test_scene_detection_logic(mock_clip):
    def test_endpoint_requires_authentication():
        response = client.get("/api/protected")
        assert response.status_code == 401
-   
+
    def test_expired_token_rejected():
        expired_token = create_expired_token()
-       response = client.get("/api/protected", 
+       response = client.get("/api/protected",
                            headers={"Authorization": f"Bearer {expired_token}"})
        assert response.status_code == 401
    ```
@@ -602,4 +602,3 @@ Before committing code, ensure:
 ---
 
 **Remember**: Tests are not overhead, they're insurance. Quality over speed, always. 🏆
-

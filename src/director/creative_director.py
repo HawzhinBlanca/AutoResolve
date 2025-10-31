@@ -1,18 +1,20 @@
-import logging
-import time
-import json
-import os
 import argparse
+import json
+import logging
+import os
+import time
+from pathlib import Path
+
 import av
 import numpy as np
-from pathlib import Path
-from src.director.narrative import detect_story_beats
-from src.director.emotion import analyze_tension
-from src.director.rhythm import detect_pace
+
 from src.director.continuity import detect_shot_boundaries
+from src.director.emotion import analyze_tension
 from src.director.emphasis import track_saliency
-from src.utils.memory import rss_gb, emit_metrics
+from src.director.narrative import detect_story_beats
+from src.director.rhythm import detect_pace
 from src.ops.openrouter import get_client
+from src.utils.memory import emit_metrics, rss_gb
 
 logger = logging.getLogger(__name__)
 

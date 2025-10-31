@@ -6,15 +6,17 @@ logger = logging.getLogger(__name__)
 Blueprint3 Ops Module - Shortsify
 Real implementation meeting ≤120s latency for 30min video
 """
-import numpy as np
+import configparser
 import json
-import time
 import os
 import subprocess
-import configparser
-from src.utils.common import set_global_seed
-from src.embedders.vjepa_embedder import VJEPAEmbedder
+import time
+
+import numpy as np
+
 from src.director.creative_director import analyze_footage
+from src.embedders.vjepa_embedder import VJEPAEmbedder
+from src.utils.common import set_global_seed
 
 CFG = configparser.ConfigParser()
 CFG.read(os.getenv("OPS_INI", "conf/ops.ini"))

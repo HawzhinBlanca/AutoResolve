@@ -4,26 +4,27 @@ Plugin System Architecture
 Extensible plugin framework for AutoResolve with hot-reloading and sandboxing
 """
 
-import os
-import sys
-import json
-import yaml
+import ast
+import hashlib
 import importlib
 import importlib.util
 import inspect
-import hashlib
+import json
+import logging
+import os
+import subprocess
+import sys
+import threading
 from abc import ABC, abstractmethod
-from typing import Dict, List, Optional, Any, Type, Callable, Union
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum
 from pathlib import Path
-import logging
-import threading
-from datetime import datetime
-import ast
-import subprocess
-from watchdog.observers import Observer
+from typing import Any, Callable, Dict, List, Optional, Type, Union
+
+import yaml
 from watchdog.events import FileSystemEventHandler
+from watchdog.observers import Observer
 
 logger = logging.getLogger(__name__)
 

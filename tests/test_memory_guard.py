@@ -3,9 +3,10 @@ Test suite for memory guard and OOM protection.
 Tests degradation strategies and memory management.
 """
 
-import pytest
-import sys
 import os
+import sys
+
+import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 

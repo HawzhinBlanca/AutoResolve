@@ -341,25 +341,25 @@ done
 
 ## ❓ FAQ
 
-**Q: Do I need to install anything else?**  
+**Q: Do I need to install anything else?**
 A: No, if `python backend_service_final.py` starts successfully, you're good!
 
-**Q: Can I use this commercially?**  
+**Q: Can I use this commercially?**
 A: Check your license. This is configured for personal use.
 
-**Q: Will my videos be uploaded anywhere?**  
+**Q: Will my videos be uploaded anywhere?**
 A: No! Everything runs locally on your machine.
 
-**Q: How do I update the app?**  
+**Q: How do I update the app?**
 A: Pull latest changes from git, reinstall dependencies if needed.
 
-**Q: Can I run this on a server?**  
+**Q: Can I run this on a server?**
 A: Yes, but add authentication first for security.
 
-**Q: What AI models does it use?**  
+**Q: What AI models does it use?**
 A: V-JEPA for video, CLIP for embeddings, custom models for editing.
 
-**Q: Is my data private?**  
+**Q: Is my data private?**
 A: Yes! All processing happens on your local machine.
 
 ---
@@ -414,4 +414,3 @@ Open: **http://localhost:8000**
 ---
 
 **AutoResolve v3.2** | Personal Edition | No Authentication Required
-

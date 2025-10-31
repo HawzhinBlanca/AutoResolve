@@ -4,21 +4,22 @@ Smart Thumbnail Generation System
 AI-powered selection of best frames for thumbnails with composition analysis
 """
 
+import colorsys
+import hashlib
+import json
+import logging
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
 import cv2
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
-from typing import Dict, List, Optional, Tuple, Any
-from dataclasses import dataclass
-from enum import Enum
-import logging
-from pathlib import Path
-import json
-import hashlib
-from concurrent.futures import ThreadPoolExecutor
-import colorsys
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 logger = logging.getLogger(__name__)
 

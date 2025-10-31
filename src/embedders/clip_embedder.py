@@ -1,10 +1,12 @@
-import torch
-import av
 import hashlib
+
+import av
 import open_clip
+import torch
 from PIL import Image
-from src.utils.memory import Budget, enforce_budget, set_seeds
+
 from src.utils.cache import key, load, save
+from src.utils.memory import Budget, enforce_budget, set_seeds
 
 
 class CLIPEmbedder:

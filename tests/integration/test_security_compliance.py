@@ -3,22 +3,24 @@ Security Compliance Integration Tests
 Blueprint.md compliant test suite
 """
 
-import pytest
 import asyncio
 import json
+import os
+import sys
 import tempfile
 from pathlib import Path
-from unittest.mock import patch, MagicMock
-import sys
-import os
+from unittest.mock import MagicMock, patch
+
+import pytest
 
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from backend_service_final import app, validate_video_path, _pytector_scan
-from fastapi.testclient import TestClient
-from fastapi import HTTPException
 import jwt
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+
+from backend_service_final import _pytector_scan, app, validate_video_path
 
 
 class TestSecurityCompliance:
@@ -208,9 +210,11 @@ class TestPerformanceOptimizations:
 
     def test_vectorized_rms_calculation(self):
         """Test vectorized RMS is faster than loop version"""
-        from src.ops.silence import SilenceRemover
-        import numpy as np
         import time
+
+        import numpy as np
+
+        from src.ops.silence import SilenceRemover
 
         # Create test audio
         sr = 22050

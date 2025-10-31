@@ -9,9 +9,9 @@ Analyzes video transcripts to make intelligent editing decisions:
 """
 
 import logging
-from typing import List, Dict, Any
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
+from typing import Any, Dict, List
 
 from src.config.features import get_config
 

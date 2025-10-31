@@ -5,14 +5,14 @@ Fully customizable keyboard shortcuts with conflict detection and profiles
 """
 
 import json
-import os
-from typing import Dict, List, Optional, Set, Tuple, Callable, Any
-from dataclasses import dataclass, asdict
-from enum import Enum
-from pathlib import Path
 import logging
+import os
 import platform
 from collections import defaultdict
+from dataclasses import asdict, dataclass
+from enum import Enum
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 logger = logging.getLogger(__name__)
 

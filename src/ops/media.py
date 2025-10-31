@@ -8,13 +8,13 @@ Media I/O operations module
 Handles audio extraction, concatenation, re-muxing
 """
 
-import subprocess
 import json
+import subprocess
 import sys
-from pathlib import Path
-from typing import List, Dict, Optional
 import tempfile
 import time
+from pathlib import Path
+from typing import Dict, List, Optional
 
 
 def extract_audio(

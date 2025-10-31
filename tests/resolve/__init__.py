@@ -1,2 +1,1 @@
 """Resolve tests package"""
-

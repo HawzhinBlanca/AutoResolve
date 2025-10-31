@@ -4,15 +4,16 @@ AutoResolve v3.2 - Production E2E Integration Test Suite
 Comprehensive end-to-end testing for production readiness
 """
 
+import asyncio
+import json
+import logging
 import os
 import sys
-import json
 import time
-import requests
-import asyncio
-import websockets
 from pathlib import Path
-import logging
+
+import requests
+import websockets
 
 # Add project root to Python path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))

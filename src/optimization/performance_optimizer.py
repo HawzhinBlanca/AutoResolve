@@ -11,10 +11,11 @@ import json
 import logging
 import pickle
 import time
+from multiprocessing import Pool, cpu_count
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
 import numpy as np
-from multiprocessing import Pool, cpu_count
 import torch
 
 logger = logging.getLogger(__name__)

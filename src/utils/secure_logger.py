@@ -3,11 +3,11 @@ Secure logging with automatic PII sanitization
 Blueprint.md compliant logging module
 """
 
+import json
 import logging
 import re
-import json
-from typing import Any, Dict, List, Optional
 from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 # Patterns to sanitize
 SENSITIVE_PATTERNS = [

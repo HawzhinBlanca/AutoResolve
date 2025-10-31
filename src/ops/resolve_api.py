@@ -6,11 +6,12 @@ logger = logging.getLogger(__name__)
 Blueprint3 Ops Module - Resolve API
 Real implementation with scripting and EDL/FCXML fallback
 """
-import json
-import time
-import os
 import configparser
+import json
+import os
 import subprocess
+import time
+
 from src.utils.common import set_global_seed
 
 CFG = configparser.ConfigParser()

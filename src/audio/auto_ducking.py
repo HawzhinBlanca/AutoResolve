@@ -4,16 +4,17 @@ Automatic Audio Ducking System
 Intelligent ducking with speech detection and music analysis
 """
 
-import numpy as np
-import librosa
-import soundfile as sf
-from scipy import signal
-from typing import Dict, List, Optional, Tuple, Any
+import json
+import logging
 from dataclasses import dataclass
 from enum import Enum
-import logging
 from pathlib import Path
-import json
+from typing import Any, Dict, List, Optional, Tuple
+
+import librosa
+import numpy as np
+import soundfile as sf
+from scipy import signal
 
 logger = logging.getLogger(__name__)
 
@@ -522,24 +523,24 @@ def linear_to_db(linear: float) -> float:
 class EnhancedAutoDucking(AutoDuckingSystem):
     """
     V5.0 Enhanced Auto-Ducking with smart algorithms
-    
+
     New capabilities:
     - Beat-aware ducking (preserves music beats)
     - Multi-track auto-leveling
     - Frequency-selective ducking
     - Intelligent crossfades
     """
-    
+
     def __init__(self, sample_rate: int = 48000):
         super().__init__(sample_rate)
-    
+
     def detect_music_beats(self, music: np.ndarray) -> np.ndarray:
         """
         Detect music beats for beat-aware ducking
-        
+
         Args:
             music: Music audio
-        
+
         Returns:
             Beat timestamps in samples
         """
@@ -548,47 +549,44 @@ class EnhancedAutoDucking(AutoDuckingSystem):
             tempo, beat_frames = librosa.beat.beat_track(y=music, sr=self.sample_rate)
             beat_times = librosa.frames_to_time(beat_frames, sr=self.sample_rate)
             beat_samples = (beat_times * self.sample_rate).astype(int)
-            
+
             logger.info(f"Detected {len(beat_samples)} beats at {tempo:.1f} BPM")
             return beat_samples
-        
+
         except Exception as e:
             logger.error(f"Beat detection failed: {e}")
             return np.array([])
-    
+
     def beat_aware_ducking(
-        self,
-        dialogue: np.ndarray,
-        music: np.ndarray,
-        profile: str = "moderate"
+        self, dialogue: np.ndarray, music: np.ndarray, profile: str = "moderate"
     ) -> np.ndarray:
         """
         Duck music under dialogue while preserving musical beats
-        
+
         Args:
             dialogue: Dialogue track
             music: Music track
             profile: Ducking profile name
-        
+
         Returns:
             Beat-aware ducked music
         """
         try:
             # Detect beats
             beats = self.detect_music_beats(music)
-            
+
             if len(beats) == 0:
                 # Fallback to standard ducking
                 return self.auto_duck_dialogue(dialogue, music, profile=profile)["music"]
-            
+
             # Detect dialogue segments
             dialogue_presence = self.processor.analyzer.detect_speech(dialogue)
-            
+
             # Create ducking envelope that respects beats
             envelope = np.ones(len(music))
             ducking_profile = self.profiles.get(profile, self.profiles["moderate"])
             duck_amount = db_to_linear(ducking_profile.duck_amount_db)
-            
+
             # Process each dialogue segment
             i = 0
             while i < len(dialogue_presence):
@@ -597,165 +595,160 @@ class EnhancedAutoDucking(AutoDuckingSystem):
                     seg_end = i
                     while seg_end < len(dialogue_presence) and dialogue_presence[seg_end]:
                         seg_end += 1
-                    
+
                     # Find nearest beats
                     start_beat_idx = np.searchsorted(beats, i)
                     end_beat_idx = np.searchsorted(beats, seg_end)
-                    
+
                     # Align ducking to beats
                     if start_beat_idx < len(beats):
                         duck_start = beats[start_beat_idx]
                     else:
                         duck_start = i
-                    
+
                     if end_beat_idx < len(beats):
                         duck_end = beats[end_beat_idx]
                     else:
                         duck_end = seg_end
-                    
+
                     # Apply ducking with smooth transitions on beats
                     attack_samples = int(ducking_profile.attack_ms * self.sample_rate / 1000)
                     release_samples = int(ducking_profile.release_ms * self.sample_rate / 1000)
-                    
+
                     # Attack
                     for j in range(duck_start, min(duck_start + attack_samples, duck_end)):
                         progress = (j - duck_start) / attack_samples
                         envelope[j] = 1.0 - progress * (1.0 - duck_amount)
-                    
+
                     # Hold
-                    envelope[duck_start + attack_samples:duck_end] = duck_amount
-                    
+                    envelope[duck_start + attack_samples : duck_end] = duck_amount
+
                     # Release
                     for j in range(duck_end, min(duck_end + release_samples, len(envelope))):
                         progress = (j - duck_end) / release_samples
                         envelope[j] = duck_amount + progress * (1.0 - duck_amount)
-                    
+
                     i = seg_end
                 else:
                     i += 1
-            
+
             return music * envelope
-        
+
         except Exception as e:
             logger.error(f"Beat-aware ducking failed: {e}")
             # Fallback to standard ducking
             return self.auto_duck_dialogue(dialogue, music, profile=profile)["music"]
-    
+
     def multi_track_auto_level(
-        self,
-        tracks: Dict[str, np.ndarray],
-        target_lufs: float = -16.0
+        self, tracks: Dict[str, np.ndarray], target_lufs: float = -16.0
     ) -> Dict[str, np.ndarray]:
         """
         Auto-level multiple tracks to target loudness
-        
+
         Args:
             tracks: Dictionary of track_name -> audio
             target_lufs: Target loudness in LUFS
-        
+
         Returns:
             Dictionary of leveled tracks
         """
         leveled = {}
-        
+
         for name, audio in tracks.items():
             # Calculate current loudness (simplified)
-            rms = np.sqrt(np.mean(audio ** 2))
-            
+            rms = np.sqrt(np.mean(audio**2))
+
             if rms > 0:
                 # Convert to LUFS (simplified)
                 current_lufs = -23 + 20 * np.log10(rms)
-                
+
                 # Calculate gain adjustment
                 gain_db = target_lufs - current_lufs
                 gain_linear = db_to_linear(gain_db)
-                
+
                 # Apply gain
                 leveled[name] = audio * gain_linear
-                
+
                 logger.info(f"Leveled {name}: {current_lufs:.1f} -> {target_lufs:.1f} LUFS")
             else:
                 leveled[name] = audio
-        
+
         return leveled
-    
+
     def frequency_selective_ducking(
-        self,
-        dialogue: np.ndarray,
-        music: np.ndarray,
-        freq_range: Tuple[float, float] = (200, 4000)
+        self, dialogue: np.ndarray, music: np.ndarray, freq_range: Tuple[float, float] = (200, 4000)
     ) -> np.ndarray:
         """
         Duck only specific frequency range in music
-        
+
         Args:
             dialogue: Dialogue track
             music: Music track
             freq_range: Frequency range to duck (Hz)
-        
+
         Returns:
             Frequency-selective ducked music
         """
         try:
             from scipy.signal import butter, sosfilt
-            
+
             # Detect dialogue
             dialogue_presence = self.processor.analyzer.detect_speech(dialogue)
-            
+
             # Design bandpass filter for target range
             nyquist = self.sample_rate / 2
             low = freq_range[0] / nyquist
             high = freq_range[1] / nyquist
-            sos = butter(4, [low, high], btype='band', output='sos')
-            
+            sos = butter(4, [low, high], btype="band", output="sos")
+
             # Extract frequency band
             music_band = sosfilt(sos, music)
-            
+
             # Duck only this band
             ducked_band = np.copy(music_band)
-            
+
             for i in range(len(dialogue_presence)):
                 if dialogue_presence[i]:
                     ducked_band[i] *= 0.3  # Duck by 70%
-            
+
             # Reconstruct: original - band + ducked_band
             music_ducked = music - music_band + ducked_band
-            
+
             logger.info(f"Applied frequency-selective ducking: {freq_range[0]}-{freq_range[1]} Hz")
             return music_ducked
-        
+
         except Exception as e:
             logger.error(f"Frequency-selective ducking failed: {e}")
             # Fallback to standard ducking
             return self.auto_duck_dialogue(dialogue, music)["music"]
-    
+
     def intelligent_crossfade(
         self,
         track1: np.ndarray,
         track2: np.ndarray,
         crossfade_duration: float = 1.0,
-        beat_sync: bool = True
+        beat_sync: bool = True,
     ) -> np.ndarray:
         """
         Create intelligent crossfade between tracks
-        
+
         Args:
             track1: First track
             track2: Second track
             crossfade_duration: Crossfade duration in seconds
             beat_sync: Sync crossfade to beats
-        
+
         Returns:
             Crossfaded audio
         """
         try:
             crossfade_samples = int(crossfade_duration * self.sample_rate)
-            
+
             # Ensure tracks are same length
             max_len = max(len(track1), len(track2))
             track1_padded = np.pad(track1, (0, max_len - len(track1)))
             track2_padded = np.pad(track2, (0, max_len - len(track2)))
-            
+
             # Find crossfade point
             if beat_sync and len(track1) > 0:
                 # Try to find beat in first track
@@ -767,27 +760,27 @@ class EnhancedAutoDucking(AutoDuckingSystem):
                     crossfade_start = len(track1) - crossfade_samples
             else:
                 crossfade_start = len(track1) - crossfade_samples
-            
+
             crossfade_start = max(0, crossfade_start)
             crossfade_end = min(crossfade_start + crossfade_samples, max_len)
-            
+
             # Create crossfade
             result = np.copy(track1_padded)
-            
+
             for i in range(crossfade_start, crossfade_end):
                 progress = (i - crossfade_start) / (crossfade_end - crossfade_start)
                 # Equal-power crossfade
                 gain1 = np.cos(progress * np.pi / 2)
                 gain2 = np.sin(progress * np.pi / 2)
                 result[i] = track1_padded[i] * gain1 + track2_padded[i] * gain2
-            
+
             # Add remaining track2
             if crossfade_end < max_len:
                 result[crossfade_end:] = track2_padded[crossfade_end:]
-            
+
             logger.info(f"Applied intelligent crossfade at sample {crossfade_start}")
             return result
-        
+
         except Exception as e:
             logger.error(f"Crossfade failed: {e}")
             # Simple concatenation fallback

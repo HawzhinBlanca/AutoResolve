@@ -3,9 +3,10 @@ Test suite for promotion logic validation.
 Tests edge cases, numerical stability, and CI calculations.
 """
 
-import pytest
-import sys
 import os
+import sys
+
+import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 

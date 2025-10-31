@@ -154,11 +154,13 @@ def test_pipeline_start_and_status(monkeypatch):
     async def fake_process_video_task(task_id: str, video: str, settings):
         assert video == video_path
         task = backend.state.tasks[task_id]
-        task.update({
-            "status": "completed",
-            "result": _completed_result(),
-            "progress": 1.0,
-        })
+        task.update(
+            {
+                "status": "completed",
+                "result": _completed_result(),
+                "progress": 1.0,
+            }
+        )
 
     monkeypatch.setattr(backend, "process_video_task", fake_process_video_task)
 

@@ -4,10 +4,11 @@ AutoResolve CLI - Command line interface for video processing
 """
 
 import argparse
-import sys
-import requests
 import json
+import sys
 from pathlib import Path
+
+import requests
 
 
 def process_video(video_path: str, backend_url: str = "http://localhost:8000"):

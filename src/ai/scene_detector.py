@@ -4,23 +4,24 @@ AI-Powered Scene Detection with Multiple ML Models
 Advanced scene boundary detection, shot classification, and visual analysis
 """
 
+import json
+import logging
+import time
+import warnings
+from collections import deque
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
 import cv2
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from typing import List, Dict, Tuple, Optional, Any
-from dataclasses import dataclass
-from enum import Enum
-import logging
-from pathlib import Path
-import json
-from collections import deque
-import time
 from scipy import signal
-from sklearn.cluster import DBSCAN
 from skimage.metrics import structural_similarity as ssim
-import warnings
+from sklearn.cluster import DBSCAN
 
 warnings.filterwarnings("ignore")
 

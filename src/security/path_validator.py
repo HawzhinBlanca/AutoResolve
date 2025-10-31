@@ -26,14 +26,14 @@ Author: AutoResolve Security Team
 Version: 2.0.0 (Production-Ready)
 """
 
+import errno
+import logging
 import os
 import re
-import errno
-from pathlib import Path
-from typing import Optional, List, Set, Union
-from stat import S_ISREG
-import logging
 from dataclasses import dataclass, field
+from pathlib import Path
+from stat import S_ISREG
+from typing import List, Optional, Set, Union
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -42,30 +42,41 @@ logger = logging.getLogger(__name__)
 # These are the only file types that can be processed by AutoResolve
 ALLOWED_EXTENSIONS: Set[str] = {
     # Video formats
-    ".mp4", ".mov", ".mkv", ".avi", ".mxf", ".prores",
+    ".mp4",
+    ".mov",
+    ".mkv",
+    ".avi",
+    ".mxf",
+    ".prores",
     # Audio formats
-    ".mp3", ".wav", ".m4a", ".aac", ".flac",
+    ".mp3",
+    ".wav",
+    ".m4a",
+    ".aac",
+    ".flac",
     # Additional formats
-    ".webm", ".ogg", ".m4v",
+    ".webm",
+    ".ogg",
+    ".m4v",
 }
 
 # Forbidden path patterns that indicate potential security issues
 # These patterns will be rejected even if they're within allowed roots
 FORBIDDEN_PATH_PATTERNS: List[str] = [
-    "/..",           # Parent directory traversal
-    "../",           # Parent directory traversal
-    "/.git/",        # Git repository access
-    "/.env",         # Environment file access
-    "/etc/",         # System configuration (Unix)
-    "/usr/bin/",     # System binaries (Unix)
-    "/bin/",         # System binaries (Unix)
-    "/sbin/",        # System binaries (Unix)
-    "/System/",      # System files (macOS)
-    "/Windows/",     # System files (Windows)
-    "/Program Files/", # System files (Windows)
-    "/.ssh/",        # SSH keys
-    "/private/etc/", # Private system config (macOS) - but NOT /private/var/folders (temp)
-    "/private/var/root/", # Root user directory (macOS)
+    "/..",  # Parent directory traversal
+    "../",  # Parent directory traversal
+    "/.git/",  # Git repository access
+    "/.env",  # Environment file access
+    "/etc/",  # System configuration (Unix)
+    "/usr/bin/",  # System binaries (Unix)
+    "/bin/",  # System binaries (Unix)
+    "/sbin/",  # System binaries (Unix)
+    "/System/",  # System files (macOS)
+    "/Windows/",  # System files (Windows)
+    "/Program Files/",  # System files (Windows)
+    "/.ssh/",  # SSH keys
+    "/private/etc/",  # Private system config (macOS) - but NOT /private/var/folders (temp)
+    "/private/var/root/",  # Root user directory (macOS)
 ]
 
 
@@ -80,6 +91,7 @@ class PathSecurityError(Exception):
     - Invalid file type
     - Other security violations
     """
+
     pass
 
 
@@ -93,6 +105,7 @@ class PathConfigurationError(Exception):
     - Invalid root paths
     - Unreadable/unwritable directories
     """
+
     pass
 
 
@@ -109,6 +122,7 @@ class PathValidatorConfig:
         max_path_depth: Maximum directory depth allowed (prevents deep traversal)
         validate_on_init: If True, validate all roots exist and are accessible on init
     """
+
     media_roots: List[Path] = field(default_factory=list)
     base_dir: Optional[Path] = None
     strict_mode: bool = True
@@ -119,11 +133,7 @@ class PathValidatorConfig:
     def __post_init__(self):
         """Normalize all paths to Path objects and validate configuration."""
         # Normalize media roots to absolute Path objects
-        self.media_roots = [
-            Path(r).expanduser().resolve()
-            for r in self.media_roots
-            if r
-        ]
+        self.media_roots = [Path(r).expanduser().resolve() for r in self.media_roots if r]
 
         # Normalize base_dir
         if self.base_dir:
@@ -265,13 +275,11 @@ class PathValidator:
                 # Check for forbidden patterns
                 root_str_normalized = str(root_path)
                 has_forbidden = any(
-                    pattern.rstrip('/') in root_str_normalized
+                    pattern.rstrip("/") in root_str_normalized
                     for pattern in FORBIDDEN_PATH_PATTERNS
                 )
                 if has_forbidden:
-                    validation_errors.append(
-                        f"Media root contains forbidden pattern: {root_path}"
-                    )
+                    validation_errors.append(f"Media root contains forbidden pattern: {root_path}")
                     continue
 
                 # All validation passed - add to allowed roots
@@ -418,18 +426,14 @@ class PathValidator:
                 if pattern in path_str:
                     logger.warning(
                         f"Path contains forbidden pattern '{pattern}': {user_path}",
-                        extra={"user_path": user_path, "resolved_path": path_str}
+                        extra={"user_path": user_path, "resolved_path": path_str},
                     )
-                    raise PathSecurityError(
-                        f"Path contains forbidden pattern: {pattern}"
-                    )
+                    raise PathSecurityError(f"Path contains forbidden pattern: {pattern}")
 
             # Check path depth to prevent extremely deep directory traversal
             depth = len(requested_path.parts)
             if depth > 20:  # Reasonable maximum depth
-                raise PathSecurityError(
-                    f"Path depth ({depth}) exceeds maximum allowed (20)"
-                )
+                raise PathSecurityError(f"Path depth ({depth}) exceeds maximum allowed (20)")
 
             # SECURITY FIX: Use file descriptor for ATOMIC validation (prevents TOCTOU)
             # Open file descriptor FIRST, then validate on the same file
@@ -439,17 +443,15 @@ class PathValidator:
                 flags = os.O_RDONLY
                 if not self.allow_symlinks:
                     flags |= os.O_NOFOLLOW
-                
+
                 fd = os.open(str(requested_path), flags)
-                
+
                 # All subsequent checks operate on the SAME file via fd
                 stat_info = os.fstat(fd)
-                
+
                 # Check it's a regular file (not directory, device, etc.)
                 if not S_ISREG(stat_info.st_mode):
-                    raise PathSecurityError(
-                        f"Not a regular file: {requested_path}"
-                )
+                    raise PathSecurityError(f"Not a regular file: {requested_path}")
 
                 # Check if path is within any allowed media root
                 within_any_root = False
@@ -478,8 +480,8 @@ class PathValidator:
                         extra={
                             "user_path": user_path,
                             "resolved_path": str(requested_path),
-                            "allowed_roots": [str(r) for r in self.allowed_roots]
-                        }
+                            "allowed_roots": [str(r) for r in self.allowed_roots],
+                        },
                     )
                     allowed_str = "\n    ".join(str(r) for r in self.allowed_roots)
                     raise PathSecurityError(
@@ -500,38 +502,30 @@ class PathValidator:
 
                     # All validations passed - file descriptor ensures atomicity
                 logger.debug(
-                        f"Path validated successfully (TOCTOU-safe): {requested_path}",
-                    extra={"matched_root": str(matched_root), "file_type": file_extension}
+                    f"Path validated successfully (TOCTOU-safe): {requested_path}",
+                    extra={"matched_root": str(matched_root), "file_type": file_extension},
                 )
 
                 return requested_path
-            
+
             except FileNotFoundError:
                 logger.warning(f"Path does not exist: {requested_path}")
                 raise FileNotFoundError(
-                    f"File not found: {user_path}\n"
-                    f"Resolved to: {requested_path}"
+                    f"File not found: {user_path}\n" f"Resolved to: {requested_path}"
                 )
-            
+
             except OSError as e:
                 if e.errno == errno.ELOOP:
-                    raise PathSecurityError(
-                        "Too many symbolic links (possible symlink attack)"
-                    )
+                    raise PathSecurityError("Too many symbolic links (possible symlink attack)")
                 elif e.errno == errno.ENOENT:
                     raise FileNotFoundError(
-                        f"File not found: {user_path}\n"
-                        f"Resolved to: {requested_path}"
+                        f"File not found: {user_path}\n" f"Resolved to: {requested_path}"
                     )
                 elif e.errno == errno.EACCES:
-                    raise PathSecurityError(
-                        f"Permission denied: {requested_path}"
-                    )
+                    raise PathSecurityError(f"Permission denied: {requested_path}")
                 else:
-                    raise PathSecurityError(
-                        f"Cannot access file: {e}"
-                    )
-            
+                    raise PathSecurityError(f"Cannot access file: {e}")
+
             finally:
                 # Always close file descriptor
                 if fd is not None:
@@ -548,15 +542,12 @@ class PathValidator:
             logger.error(
                 f"Unexpected error during path validation: {e}",
                 extra={"user_path": user_path, "error_type": type(e).__name__},
-                exc_info=True
+                exc_info=True,
             )
             raise PathSecurityError(f"Path validation failed: {user_path}") from e
 
     def validate_output_path(
-        self,
-        output_path: str,
-        create_dirs: bool = True,
-        allow_overwrite: bool = True
+        self, output_path: str, create_dirs: bool = True, allow_overwrite: bool = True
     ) -> Path:
         """
         Validate a path for writing output files.
@@ -653,9 +644,7 @@ class PathValidator:
 
             # Check parent directory is writable
             if not os.access(parent_dir, os.W_OK):
-                raise PathSecurityError(
-                    f"Parent directory is not writable: {parent_dir}"
-                )
+                raise PathSecurityError(f"Parent directory is not writable: {parent_dir}")
 
             logger.debug(f"Output path validated: {requested_path}")
             return requested_path
@@ -705,7 +694,7 @@ class PathValidator:
         filename = re.sub(r'[<>:"|?*\x00-\x1f\x7f]', "_", filename)
 
         # Remove command injection characters
-        filename = re.sub(r'[;$`&|]', "_", filename)
+        filename = re.sub(r"[;$`&|]", "_", filename)
 
         # Remove leading/trailing dots and spaces (Windows compatibility)
         filename = filename.strip(". ")

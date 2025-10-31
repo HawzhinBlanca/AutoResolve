@@ -1,6 +1,7 @@
-import os
-import json
 import hashlib
+import json
+import os
+
 import numpy as np
 
 

@@ -10,15 +10,16 @@ PRODUCTION-GRADE:
 """
 
 import json
+import logging
 import os
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Any
-from pydantic import BaseModel
-import logging
+from typing import Any, Dict, List, Optional
 
-from src.database import get_database, DatabaseConnection
+from pydantic import BaseModel
+
+from src.database import DatabaseConnection, get_database
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,7 @@ class TimelineProject(BaseModel):
 class TimelineManager:
     """
     Manages persistent timeline state with production-grade database support
-    
+
     FEATURES:
     - PostgreSQL (production) / SQLite (development)
     - Automatic transactions
@@ -83,7 +84,7 @@ class TimelineManager:
     def __init__(self, db_connection: Optional[DatabaseConnection] = None):
         """
         Initialize timeline manager with database connection
-        
+
         Args:
             db_connection: Optional database connection (uses global if not provided)
         """
@@ -93,7 +94,7 @@ class TimelineManager:
     def _get_connection(self):
         """Get database connection (for backward compatibility)"""
         return self.db.get_connection()
-    
+
     def _execute_query(self, query: str, params: tuple = None):
         """Execute query with automatic transaction management"""
         with self.db.get_connection() as conn:
@@ -104,7 +105,7 @@ class TimelineManager:
     async def create_project(self, name: str) -> str:
         """
         Create a new timeline project with automatic transaction
-        
+
         PRODUCTION FIX: Uses DatabaseConnection with auto-commit/rollback
         """
         project_id = f"project_{int(time.time() * 1000)}"
@@ -125,7 +126,7 @@ class TimelineManager:
     async def add_clip(self, project_id: str, clip: TimelineClip) -> Dict:
         """
         Add a clip to the timeline with automatic transaction
-        
+
         PRODUCTION FIX:
         - Automatic transaction management
         - Rollback on any error
@@ -135,7 +136,7 @@ class TimelineManager:
             # Check for collisions
             result = conn.execute(
                 """
-                SELECT clip_id FROM clips 
+                SELECT clip_id FROM clips
                 WHERE project_id = :project_id AND track = :track
                 AND ((start_time <= :start AND end_time > :start)
                   OR (start_time < :end AND end_time >= :end))
@@ -157,10 +158,10 @@ class TimelineManager:
             # Insert clip
             conn.execute(
                 """
-                INSERT INTO clips 
-                (project_id, clip_id, track, start_time, end_time, duration, 
+                INSERT INTO clips
+                (project_id, clip_id, track, start_time, end_time, duration,
                  source_url, clip_type, data)
-                VALUES 
+                VALUES
                 (:project_id, :clip_id, :track, :start_time, :end_time, :duration,
                  :source_url, :clip_type, :data)
             """,
@@ -173,21 +174,23 @@ class TimelineManager:
                     "duration": clip.duration,
                     "source_url": clip.source_url,
                     "clip_type": "video",
-                    "data": json.dumps({
-                        "name": clip.name,
-                        "in_point": clip.in_point,
-                        "out_point": clip.out_point,
-                        "effects": clip.effects,
-                        "transitions": clip.transitions,
-                    }),
+                    "data": json.dumps(
+                        {
+                            "name": clip.name,
+                            "in_point": clip.in_point,
+                            "out_point": clip.out_point,
+                            "effects": clip.effects,
+                            "transitions": clip.transitions,
+                        }
+                    ),
                 },
             )
-            
+
             # Update project modified time
             conn.execute(
                 """
-                UPDATE projects 
-                SET modified_at = CURRENT_TIMESTAMP 
+                UPDATE projects
+                SET modified_at = CURRENT_TIMESTAMP
                 WHERE project_id = :project_id
                 """,
                 {"project_id": project_id},
@@ -221,7 +224,7 @@ class TimelineManager:
             # Check for collisions at new position
             cursor.execute(
                 """
-                SELECT id FROM clips 
+                SELECT id FROM clips
                 WHERE project_id = ? AND track_index = ? AND id != ?
                 AND ((start_time <= ? AND start_time + duration > ?)
                   OR (start_time < ? AND start_time + duration >= ?))
@@ -242,7 +245,7 @@ class TimelineManager:
             # Update clip position
             cursor.execute(
                 """
-                UPDATE clips 
+                UPDATE clips
                 SET track_index = ?, start_time = ?
                 WHERE id = ? AND project_id = ?
             """,
@@ -252,7 +255,7 @@ class TimelineManager:
             # Update project modified time
             cursor.execute(
                 """
-                UPDATE projects SET modified_at = CURRENT_TIMESTAMP 
+                UPDATE projects SET modified_at = CURRENT_TIMESTAMP
                 WHERE id = ?
             """,
                 (project_id,),
@@ -284,7 +287,7 @@ class TimelineManager:
             # Update all clip properties
             cursor.execute(
                 """
-                UPDATE clips SET 
+                UPDATE clips SET
                     name = ?,
                     track_index = ?,
                     start_time = ?,
@@ -314,7 +317,7 @@ class TimelineManager:
             # Update project modified time
             cursor.execute(
                 """
-                UPDATE projects SET modified_at = CURRENT_TIMESTAMP 
+                UPDATE projects SET modified_at = CURRENT_TIMESTAMP
                 WHERE id = ?
             """,
                 (project_id,),
@@ -342,7 +345,7 @@ class TimelineManager:
             if deleted:
                 cursor.execute(
                     """
-                    UPDATE projects SET modified_at = CURRENT_TIMESTAMP 
+                    UPDATE projects SET modified_at = CURRENT_TIMESTAMP
                     WHERE id = ?
                 """,
                     (project_id,),
@@ -377,7 +380,7 @@ class TimelineManager:
             # Get all clips
             cursor.execute(
                 """
-                SELECT id, name, track_index, start_time, duration, 
+                SELECT id, name, track_index, start_time, duration,
                        source_url, in_point, out_point, effects, transitions
                 FROM clips WHERE project_id = ?
                 ORDER BY track_index, start_time

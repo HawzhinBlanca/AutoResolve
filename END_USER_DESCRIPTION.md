@@ -450,4 +450,3 @@ Start producing professional videos at scale. Today.
 *AutoResolve v5.0 - Where AI Meets Video Production*
 
 **Built for creators. Designed for professionals. Accessible to everyone.**
-

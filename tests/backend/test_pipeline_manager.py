@@ -15,6 +15,7 @@ def test_pipeline_process_video_uses_dependencies(monkeypatch):
         broadcasts.append(payload)
 
     state = SimpleNamespace(tasks={"task_test": {"progress": 0.0}}, progress_rev=0)
+
     async def fake_remove(video_path):
         return {
             "keep_windows": [{"start": 0.0, "end": 1.0}],
@@ -67,7 +68,9 @@ def test_pipeline_honours_cancellation(monkeypatch):
     async def fake_broadcast(payload):
         broadcasts.append(payload)
 
-    state = SimpleNamespace(tasks={"task_cancel": {"progress": 0.0, "cancel_requested": False}}, progress_rev=0)
+    state = SimpleNamespace(
+        tasks={"task_cancel": {"progress": 0.0, "cancel_requested": False}}, progress_rev=0
+    )
 
     async def fake_remove(video_path):
         # Mark cancellation once the first stage completes
@@ -89,7 +92,9 @@ def test_pipeline_honours_cancellation(monkeypatch):
         fake_broadcast,
         silence_remover=SimpleNamespace(remove_silence_async=fake_remove),
         director_fn=fake_director,
-        broll_selector=SimpleNamespace(select_broll=lambda *args, **kwargs: ({"selections": []}, {})),
+        broll_selector=SimpleNamespace(
+            select_broll=lambda *args, **kwargs: ({"selections": []}, {})
+        ),
     )
 
     monkeypatch.setattr(manager, "_generate_timeline", lambda *_, **__: [])

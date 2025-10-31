@@ -1,9 +1,11 @@
 """Comprehensive tests for audio/multitrack_processor.py"""
-import pytest
-import numpy as np
-from unittest.mock import Mock, MagicMock, patch
-import soundfile as sf
+
 from pathlib import Path
+from unittest.mock import MagicMock, Mock, patch
+
+import numpy as np
+import pytest
+import soundfile as sf
 
 
 class TestAudioEnums:
@@ -13,19 +15,19 @@ class TestAudioEnums:
         """Test AudioTrackType enum"""
         from src.audio.multitrack_processor import AudioTrackType
 
-        assert hasattr(AudioTrackType, 'DIALOGUE')
-        assert hasattr(AudioTrackType, 'MUSIC')
-        assert hasattr(AudioTrackType, 'EFFECTS')
-        assert hasattr(AudioTrackType, 'AMBIENCE')
+        assert hasattr(AudioTrackType, "DIALOGUE")
+        assert hasattr(AudioTrackType, "MUSIC")
+        assert hasattr(AudioTrackType, "EFFECTS")
+        assert hasattr(AudioTrackType, "AMBIENCE")
 
     def test_audio_effects(self):
         """Test AudioEffect enum"""
         from src.audio.multitrack_processor import AudioEffect
 
-        assert hasattr(AudioEffect, 'EQ')
-        assert hasattr(AudioEffect, 'COMPRESSOR')
-        assert hasattr(AudioEffect, 'REVERB')
-        assert hasattr(AudioEffect, 'DELAY')
+        assert hasattr(AudioEffect, "EQ")
+        assert hasattr(AudioEffect, "COMPRESSOR")
+        assert hasattr(AudioEffect, "REVERB")
+        assert hasattr(AudioEffect, "DELAY")
 
 
 class TestAudioDataclasses:
@@ -40,7 +42,7 @@ class TestAudioDataclasses:
             name="test_track",
             track_type=AudioTrackType.DIALOGUE,
             audio_data=audio_data,
-            sample_rate=48000
+            sample_rate=48000,
         )
 
         assert track.name == "test_track"
@@ -56,7 +58,7 @@ class TestAudioDataclasses:
         audio_data = np.random.randn(48000)
         effects = [
             {"type": "EQ", "gain": 3.0, "freq": 1000},
-            {"type": "COMPRESSOR", "ratio": 4.0, "threshold": -20}
+            {"type": "COMPRESSOR", "ratio": 4.0, "threshold": -20},
         ]
 
         track = AudioTrack(
@@ -64,7 +66,7 @@ class TestAudioDataclasses:
             track_type=AudioTrackType.MUSIC,
             audio_data=audio_data,
             sample_rate=48000,
-            effects_chain=effects
+            effects_chain=effects,
         )
 
         assert len(track.effects_chain) == 2
@@ -72,21 +74,17 @@ class TestAudioDataclasses:
 
     def test_mix_bus_creation(self):
         """Test MixBus dataclass creation"""
-        from src.audio.multitrack_processor import MixBus, AudioTrack, AudioTrackType
+        from src.audio.multitrack_processor import AudioTrack, AudioTrackType, MixBus
 
         audio_data = np.random.randn(48000)
         track = AudioTrack(
             name="track1",
             track_type=AudioTrackType.DIALOGUE,
             audio_data=audio_data,
-            sample_rate=48000
+            sample_rate=48000,
         )
 
-        bus = MixBus(
-            name="dialogue_bus",
-            tracks=[track],
-            volume=0.8
-        )
+        bus = MixBus(name="dialogue_bus", tracks=[track], volume=0.8)
 
         assert bus.name == "dialogue_bus"
         assert len(bus.tracks) == 1
@@ -103,8 +101,8 @@ class TestMultiTrackProcessorInit:
         processor = MultiTrackAudioProcessor()
 
         assert processor.sample_rate == 48000
-        assert hasattr(processor, 'tracks')
-        assert hasattr(processor, 'buses')
+        assert hasattr(processor, "tracks")
+        assert hasattr(processor, "buses")
 
     def test_initialization_custom_sample_rate(self):
         """Test initialization with custom sample rate"""
@@ -114,14 +112,14 @@ class TestMultiTrackProcessorInit:
 
         assert processor.sample_rate == 44100
 
-    @patch('src.audio.multitrack_processor.NoiseReductionNN')
+    @patch("src.audio.multitrack_processor.NoiseReductionNN")
     def test_initialization_with_models(self, mock_nn):
         """Test initialization with AI models"""
         from src.audio.multitrack_processor import MultiTrackAudioProcessor
 
         processor = MultiTrackAudioProcessor(sample_rate=48000)
 
-        assert hasattr(processor, 'tracks')
+        assert hasattr(processor, "tracks")
 
 
 class TestTrackManagement:
@@ -129,15 +127,13 @@ class TestTrackManagement:
 
     def test_add_track_dialogue(self):
         """Test adding dialogue track"""
-        from src.audio.multitrack_processor import MultiTrackAudioProcessor, AudioTrackType
+        from src.audio.multitrack_processor import AudioTrackType, MultiTrackAudioProcessor
 
         processor = MultiTrackAudioProcessor()
         audio_data = np.random.randn(48000)
 
         track = processor.add_track(
-            name="dialogue_1",
-            track_type=AudioTrackType.DIALOGUE,
-            audio_data=audio_data
+            name="dialogue_1", track_type=AudioTrackType.DIALOGUE, audio_data=audio_data
         )
 
         assert track is not None
@@ -146,38 +142,34 @@ class TestTrackManagement:
 
     def test_add_track_music(self):
         """Test adding music track"""
-        from src.audio.multitrack_processor import MultiTrackAudioProcessor, AudioTrackType
+        from src.audio.multitrack_processor import AudioTrackType, MultiTrackAudioProcessor
 
         processor = MultiTrackAudioProcessor()
         audio_data = np.random.randn(96000)
 
         track = processor.add_track(
-            name="music_bg",
-            track_type=AudioTrackType.MUSIC,
-            audio_data=audio_data
+            name="music_bg", track_type=AudioTrackType.MUSIC, audio_data=audio_data
         )
 
         assert track.track_type == AudioTrackType.MUSIC
 
     def test_add_multiple_tracks(self):
         """Test adding multiple tracks"""
-        from src.audio.multitrack_processor import MultiTrackAudioProcessor, AudioTrackType
+        from src.audio.multitrack_processor import AudioTrackType, MultiTrackAudioProcessor
 
         processor = MultiTrackAudioProcessor()
 
         for i in range(5):
             audio_data = np.random.randn(48000)
             processor.add_track(
-                name=f"track_{i}",
-                track_type=AudioTrackType.EFFECTS,
-                audio_data=audio_data
+                name=f"track_{i}", track_type=AudioTrackType.EFFECTS, audio_data=audio_data
             )
 
         assert len(processor.tracks) == 5
 
     def test_create_bus(self):
         """Test creating mix bus"""
-        from src.audio.multitrack_processor import MultiTrackAudioProcessor, AudioTrackType
+        from src.audio.multitrack_processor import AudioTrackType, MultiTrackAudioProcessor
 
         processor = MultiTrackAudioProcessor()
 
@@ -185,9 +177,7 @@ class TestTrackManagement:
         for i in range(3):
             audio_data = np.random.randn(48000)
             processor.add_track(
-                name=f"track_{i}",
-                track_type=AudioTrackType.EFFECTS,
-                audio_data=audio_data
+                name=f"track_{i}", track_type=AudioTrackType.EFFECTS, audio_data=audio_data
             )
 
         bus = processor.create_bus("effects_bus", [0, 1, 2])
@@ -207,12 +197,7 @@ class TestAudioEffects:
         processor = MultiTrackAudioProcessor()
         audio_data = np.random.randn(48000)
 
-        result = processor.apply_eq(
-            audio_data,
-            gain_db=6.0,
-            frequency=1000,
-            q_factor=1.0
-        )
+        result = processor.apply_eq(audio_data, gain_db=6.0, frequency=1000, q_factor=1.0)
 
         assert result is not None
         assert len(result) == len(audio_data)
@@ -226,11 +211,7 @@ class TestAudioEffects:
         audio_data = np.random.randn(48000)
 
         result = processor.apply_compressor(
-            audio_data,
-            threshold=-20,
-            ratio=4.0,
-            attack=0.005,
-            release=0.1
+            audio_data, threshold=-20, ratio=4.0, attack=0.005, release=0.1
         )
 
         assert result is not None
@@ -243,12 +224,7 @@ class TestAudioEffects:
         processor = MultiTrackAudioProcessor()
         audio_data = np.random.randn(48000) * 2  # Create peaks
 
-        result = processor.apply_limiter(
-            audio_data,
-            threshold=-1,
-            attack=0.001,
-            release=0.05
-        )
+        result = processor.apply_limiter(audio_data, threshold=-1, attack=0.001, release=0.05)
 
         assert result is not None
         # Check that limiting actually reduced peaks
@@ -261,13 +237,7 @@ class TestAudioEffects:
         processor = MultiTrackAudioProcessor()
         audio_data = np.random.randn(48000)
 
-        result = processor.apply_gate(
-            audio_data,
-            threshold=-40,
-            attack=10,
-            hold=10,
-            release=50
-        )
+        result = processor.apply_gate(audio_data, threshold=-40, attack=10, hold=10, release=50)
 
         assert result is not None
         assert len(result) == len(audio_data)
@@ -279,12 +249,7 @@ class TestAudioEffects:
         processor = MultiTrackAudioProcessor()
         audio_data = np.random.randn(48000)
 
-        result = processor.apply_deesser(
-            audio_data,
-            frequency=6000,
-            threshold=-20,
-            ratio=4.0
-        )
+        result = processor.apply_deesser(audio_data, frequency=6000, threshold=-20, ratio=4.0)
 
         assert result is not None
         assert len(result) == len(audio_data)
@@ -296,10 +261,7 @@ class TestAudioEffects:
         processor = MultiTrackAudioProcessor()
         audio_data = np.random.randn(2, 48000)  # Stereo
 
-        result = processor.apply_stereo_widener(
-            audio_data,
-            width=1.5
-        )
+        result = processor.apply_stereo_widener(audio_data, width=1.5)
 
         assert result is not None
         assert result.shape == audio_data.shape
@@ -310,7 +272,11 @@ class TestMixing:
 
     def test_mix_tracks_mono(self):
         """Test mixing mono tracks"""
-        from src.audio.multitrack_processor import MultiTrackAudioProcessor, AudioTrack, AudioTrackType
+        from src.audio.multitrack_processor import (
+            AudioTrack,
+            AudioTrackType,
+            MultiTrackAudioProcessor,
+        )
 
         processor = MultiTrackAudioProcessor()
 
@@ -318,9 +284,7 @@ class TestMixing:
         for i in range(3):
             audio_data = np.random.randn(48000) * 0.1
             processor.add_track(
-                name=f"track_{i}",
-                track_type=AudioTrackType.EFFECTS,
-                audio_data=audio_data
+                name=f"track_{i}", track_type=AudioTrackType.EFFECTS, audio_data=audio_data
             )
 
         result = processor.mix_tracks(processor.tracks, normalize=True)
@@ -330,7 +294,11 @@ class TestMixing:
 
     def test_mix_tracks_with_volume(self):
         """Test mixing tracks with different volumes"""
-        from src.audio.multitrack_processor import MultiTrackAudioProcessor, AudioTrack, AudioTrackType
+        from src.audio.multitrack_processor import (
+            AudioTrack,
+            AudioTrackType,
+            MultiTrackAudioProcessor,
+        )
 
         processor = MultiTrackAudioProcessor()
 
@@ -339,9 +307,7 @@ class TestMixing:
         for i, vol in enumerate([1.0, 0.5, 0.25]):
             audio_data = np.random.randn(48000) * 0.1
             track = processor.add_track(
-                name=f"track_{i}",
-                track_type=AudioTrackType.DIALOGUE,
-                audio_data=audio_data
+                name=f"track_{i}", track_type=AudioTrackType.DIALOGUE, audio_data=audio_data
             )
             track.volume = vol
             tracks.append(track)
@@ -353,7 +319,7 @@ class TestMixing:
 
     def test_mix_tracks_with_mute(self):
         """Test mixing with muted tracks"""
-        from src.audio.multitrack_processor import MultiTrackAudioProcessor, AudioTrackType
+        from src.audio.multitrack_processor import AudioTrackType, MultiTrackAudioProcessor
 
         processor = MultiTrackAudioProcessor()
 
@@ -361,9 +327,7 @@ class TestMixing:
         for i in range(3):
             audio_data = np.random.randn(48000) * 0.1
             processor.add_track(
-                name=f"track_{i}",
-                track_type=AudioTrackType.EFFECTS,
-                audio_data=audio_data
+                name=f"track_{i}", track_type=AudioTrackType.EFFECTS, audio_data=audio_data
             )
 
         # Mute middle track
@@ -398,9 +362,7 @@ class TestAdvancedFeatures:
         audio_data = np.random.randn(48000)
 
         # Define automation: volume change over time
-        automation = {
-            "volume": [(0.0, 0.5), (2.0, 1.0), (4.0, 0.5)]
-        }
+        automation = {"volume": [(0.0, 0.5), (2.0, 1.0), (4.0, 0.5)]}
 
         result = processor.apply_automation(audio_data, automation)
 
@@ -419,11 +381,7 @@ class TestAdvancedFeatures:
         trigger[0:1000] = 1.0  # Trigger for first second
 
         result = processor.apply_ducking(
-            audio_data,
-            trigger,
-            reduction_db=-12,
-            attack_ms=10,
-            release_ms=100
+            audio_data, trigger, reduction_db=-12, attack_ms=10, release_ms=100
         )
 
         assert result is not None
@@ -480,12 +438,7 @@ class TestEffectChain:
         processor = MultiTrackAudioProcessor()
         audio_data = np.random.randn(48000)
 
-        effect_config = {
-            "type": "EQ",
-            "gain": 3.0,
-            "frequency": 1000,
-            "q_factor": 1.0
-        }
+        effect_config = {"type": "EQ", "gain": 3.0, "frequency": 1000, "q_factor": 1.0}
 
         result = processor.apply_effect(audio_data, effect_config)
 
@@ -503,7 +456,7 @@ class TestEffectChain:
             "threshold": -20,
             "ratio": 4.0,
             "attack": 0.005,
-            "release": 0.1
+            "release": 0.1,
         }
 
         result = processor.apply_effect(audio_data, effect_config)
@@ -516,7 +469,7 @@ class TestAutoMix:
 
     def test_auto_mix_basic(self):
         """Test basic automatic mixing"""
-        from src.audio.multitrack_processor import MultiTrackAudioProcessor, AudioTrackType
+        from src.audio.multitrack_processor import AudioTrackType, MultiTrackAudioProcessor
 
         processor = MultiTrackAudioProcessor()
 
@@ -524,9 +477,7 @@ class TestAutoMix:
         for i in range(4):
             audio_data = np.random.randn(48000) * 0.1
             processor.add_track(
-                name=f"track_{i}",
-                track_type=AudioTrackType.DIALOGUE,
-                audio_data=audio_data
+                name=f"track_{i}", track_type=AudioTrackType.DIALOGUE, audio_data=audio_data
             )
 
         result = processor.auto_mix()
@@ -537,7 +488,7 @@ class TestAutoMix:
 
     def test_auto_mix_mixed_types(self):
         """Test auto mix with mixed track types"""
-        from src.audio.multitrack_processor import MultiTrackAudioProcessor, AudioTrackType
+        from src.audio.multitrack_processor import AudioTrackType, MultiTrackAudioProcessor
 
         processor = MultiTrackAudioProcessor()
 
@@ -546,16 +497,12 @@ class TestAutoMix:
             AudioTrackType.DIALOGUE,
             AudioTrackType.MUSIC,
             AudioTrackType.EFFECTS,
-            AudioTrackType.AMBIENCE
+            AudioTrackType.AMBIENCE,
         ]
 
         for i, track_type in enumerate(track_types):
             audio_data = np.random.randn(48000) * 0.1
-            processor.add_track(
-                name=f"track_{i}",
-                track_type=track_type,
-                audio_data=audio_data
-            )
+            processor.add_track(name=f"track_{i}", track_type=track_type, audio_data=audio_data)
 
         result = processor.auto_mix()
 
@@ -565,43 +512,37 @@ class TestAutoMix:
 class TestExport:
     """Test audio export"""
 
-    @patch('src.audio.multitrack_processor.sf.write')
+    @patch("src.audio.multitrack_processor.sf.write")
     def test_export_mix(self, mock_write):
         """Test exporting mix to file"""
-        from src.audio.multitrack_processor import MultiTrackAudioProcessor, AudioTrackType
+        from src.audio.multitrack_processor import AudioTrackType, MultiTrackAudioProcessor
 
         processor = MultiTrackAudioProcessor()
 
         # Add test track
         audio_data = np.random.randn(48000) * 0.1
         processor.add_track(
-            name="test_track",
-            track_type=AudioTrackType.MUSIC,
-            audio_data=audio_data
+            name="test_track", track_type=AudioTrackType.MUSIC, audio_data=audio_data
         )
 
         processor.export_mix(processor.tracks, "/tmp/test_export.wav")
 
         mock_write.assert_called_once()
 
-    @patch('src.audio.multitrack_processor.sf.write')
+    @patch("src.audio.multitrack_processor.sf.write")
     def test_export_with_effects(self, mock_write):
         """Test exporting with applied effects"""
-        from src.audio.multitrack_processor import MultiTrackAudioProcessor, AudioTrackType
+        from src.audio.multitrack_processor import AudioTrackType, MultiTrackAudioProcessor
 
         processor = MultiTrackAudioProcessor()
 
         # Add track with effects
         audio_data = np.random.randn(48000) * 0.1
         track = processor.add_track(
-            name="track_with_fx",
-            track_type=AudioTrackType.DIALOGUE,
-            audio_data=audio_data
+            name="track_with_fx", track_type=AudioTrackType.DIALOGUE, audio_data=audio_data
         )
 
-        track.effects_chain = [
-            {"type": "EQ", "gain": 3.0, "frequency": 1000}
-        ]
+        track.effects_chain = [{"type": "EQ", "gain": 3.0, "frequency": 1000}]
 
         processor.export_mix(processor.tracks, "/tmp/test_fx.wav")
 

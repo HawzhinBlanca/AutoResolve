@@ -39,6 +39,7 @@ def iou(a, b):
 def set_global_seed(seed=1234):
     """Set all random seeds for determinism"""
     import random
+
     import torch
 
     np.random.seed(seed)

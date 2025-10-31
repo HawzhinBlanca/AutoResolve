@@ -3,8 +3,8 @@ Duration validation for video segments and clips.
 Ensures segment boundaries are appropriate for video length.
 """
 
-from typing import Tuple
 import logging
+from typing import Tuple
 
 logger = logging.getLogger(__name__)
 

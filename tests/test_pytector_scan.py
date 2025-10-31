@@ -3,14 +3,13 @@ Unit tests for _pytector_scan security function
 Tests all 5 security layers
 """
 
-import pytest
-from fastapi import HTTPException
-
-
 # Import the function to test
 # Note: This requires the backend to be importable
 import sys
 from pathlib import Path
+
+import pytest
+from fastapi import HTTPException
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -76,7 +75,7 @@ def test_pytector_scan_script_injection():
 
 def test_pytector_scan_size_limits():
     """Test Layer 4: Size limit enforcement"""
-    from backend_service_final import _pytector_scan, MAX_FIELD_SIZE
+    from backend_service_final import MAX_FIELD_SIZE, _pytector_scan
 
     # Test field size limit
     oversized_input = "A" * (MAX_FIELD_SIZE + 1)
@@ -89,7 +88,7 @@ def test_pytector_scan_size_limits():
 
 def test_pytector_scan_object_structure():
     """Test Layer 5: Object structure validation"""
-    from backend_service_final import _pytector_scan, MAX_REQUEST_SIZE
+    from backend_service_final import MAX_REQUEST_SIZE, _pytector_scan
 
     # Test total request size limit
     large_dict = {"key" + str(i): "value" * 1000 for i in range(1000)}

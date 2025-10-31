@@ -145,7 +145,7 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/yourusername/autoresolve"
-Documentation = "https://github.com/yourusername/autoresolve/blob/main/README.md"
-Repository = "https://github.com/yourusername/autoresolve"
-Issues = "https://github.com/yourusername/autoresolve/issues"
+Homepage = "https://github.com/HawzhinBlanca/AutoResolve"
+Documentation = "https://github.com/HawzhinBlanca/AutoResolve/blob/main/README.md"
+Repository = "https://github.com/HawzhinBlanca/AutoResolve"
+Issues = "https://github.com/HawzhinBlanca/AutoResolve/issues"

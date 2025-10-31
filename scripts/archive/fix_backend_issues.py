@@ -30,7 +30,7 @@ def fix_backend():
     content = re.sub(
         r"from src\.ops\.timeline_manager import timeline_manager, TimelineClip, TimePosition, MoveClipRequest",
         "from src.ops.timeline_manager import timeline_manager, TimelineClip, TimePosition",
-        content
+        content,
     )
 
     # Fix 3: Fix bare except statements
@@ -58,7 +58,9 @@ def fix_backend():
             skip_lines.append(i)
         elif in_duplicate:
             # Continue skipping until we hit next decorator or empty line + next function
-            if line.startswith("@app.") or (not line.strip() and i + 1 < len(lines) and lines[i+1].startswith("@app.")):
+            if line.startswith("@app.") or (
+                not line.strip() and i + 1 < len(lines) and lines[i + 1].startswith("@app.")
+            ):
                 in_duplicate = False
             else:
                 skip_lines.append(i)
@@ -94,11 +96,7 @@ def fix_backend():
 
     # Fix 6: Fix f-string without placeholders (line 339)
     print("6. Fixing f-string without placeholders...")
-    content = re.sub(
-        r'logger\.warning\(f"([^{]*)"\)',
-        r'logger.warning("\1")',
-        content
-    )
+    content = re.sub(r'logger\.warning\(f"([^{]*)"\)', r'logger.warning("\1")', content)
 
     # Fix 7: Constants for MAX_FIELD_SIZE and MAX_REQUEST_SIZE
     print("7. Adding missing constants at top of file...")

@@ -3,22 +3,22 @@ Comprehensive unit tests for path validation
 Tests PathValidator class and convenience functions
 """
 
-import pytest
 import os
+import sys
 import tempfile
 from pathlib import Path
 
-import sys
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.security.path_validator import (
-    PathValidator,
+    ALLOWED_EXTENSIONS,
     PathSecurityError,
+    PathValidator,
+    sanitize_filename,
     validate_input_path,
     validate_output_path,
-    sanitize_filename,
-    ALLOWED_EXTENSIONS,
 )
 
 

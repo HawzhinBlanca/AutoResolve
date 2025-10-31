@@ -4,11 +4,12 @@ Creates comprehensive annotations for B-roll queries and director evaluation
 """
 
 import json
+import logging
 import random
 from pathlib import Path
-from typing import List, Dict, Any
+from typing import Any, Dict, List
+
 import numpy as np
-import logging
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

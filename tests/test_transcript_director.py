@@ -2,14 +2,11 @@
 Comprehensive tests for TranscriptDirector - Transcript-driven editing
 """
 
-import pytest
 from unittest.mock import Mock, patch
 
-from src.director.transcript_director import (
-    TranscriptDirector,
-    KeyMoment,
-    TranscriptMarker,
-)
+import pytest
+
+from src.director.transcript_director import KeyMoment, TranscriptDirector, TranscriptMarker
 
 
 @pytest.fixture
@@ -260,9 +257,7 @@ class TestKeyMoment:
         types = ["question", "emphasis", "filler", "pause"]
 
         for moment_type in types:
-            moment = KeyMoment(
-                time=0.0, type=moment_type, importance=0.5, text="test"
-            )
+            moment = KeyMoment(time=0.0, type=moment_type, importance=0.5, text="test")
             assert moment.type == moment_type
 
 
@@ -271,9 +266,7 @@ class TestTranscriptMarker:
 
     def test_create_marker(self):
         """Test creating TranscriptMarker"""
-        marker = TranscriptMarker(
-            time=10.5, name="Test Marker", color="Blue", note="Test note"
-        )
+        marker = TranscriptMarker(time=10.5, name="Test Marker", color="Blue", note="Test note")
 
         assert marker.time == 10.5
         assert marker.name == "Test Marker"

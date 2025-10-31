@@ -3,13 +3,13 @@ Export Service - Factory pattern for timeline export formats
 Follows SRP, Factory Pattern, Strategy Pattern, and dependency injection
 """
 
+import logging
 import os
 import xml.sax.saxutils as xss
 from abc import ABC, abstractmethod
-from pathlib import Path
-from typing import List, Dict, Any, Optional
 from datetime import datetime
-import logging
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException
 
@@ -107,9 +107,7 @@ class EDLExporter(TimelineExporter):
 
         for index, clip in enumerate(timeline_data, 1):
             start_time = float(clip.get("start", 0.0))
-            end_time = float(
-                clip.get("end", start_time + float(clip.get("duration", 0.0)))
-            )
+            end_time = float(clip.get("end", start_time + float(clip.get("duration", 0.0))))
 
             if end_time <= start_time:
                 continue
@@ -118,7 +116,9 @@ class EDLExporter(TimelineExporter):
             total_duration += clip_duration
 
             if clips_written >= max_clips or total_duration > max_duration:
-                logger.warning(f"Reached EDL limit: {clips_written} clips or {total_duration}s duration")
+                logger.warning(
+                    f"Reached EDL limit: {clips_written} clips or {total_duration}s duration"
+                )
                 break
 
             edl_line = self._format_edl_line(index, start_time, end_time, fps)
@@ -300,9 +300,7 @@ class ExportServiceFactory:
         exporter_class = cls._exporters.get(format_name.lower())
         if not exporter_class:
             supported = ", ".join(cls._exporters.keys())
-            raise ValueError(
-                f"Unsupported export format: {format_name}. Supported: {supported}"
-            )
+            raise ValueError(f"Unsupported export format: {format_name}. Supported: {supported}")
 
         return exporter_class()
 
@@ -397,4 +395,3 @@ def get_export_service() -> ExportService:
     if _export_service is None:
         _export_service = ExportService()
     return _export_service
-

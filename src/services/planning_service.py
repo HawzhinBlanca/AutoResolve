@@ -3,13 +3,13 @@ Planning Service - Refactored from 180-line plan() function
 Follows SRP, with each component doing ONE thing
 """
 
-import os
 import json
-import math
-from pathlib import Path
-from typing import Dict, List, Optional, Any
-from datetime import datetime
 import logging
+import math
+import os
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 # EXPORT_DIR removed - using default path construction instead
 
@@ -158,9 +158,7 @@ class VideoFeatureExtractor:
             "keep_duration": keep_duration,
         }
 
-    def extract_scene_features(
-        self, scenes: List[Any], video_duration: float
-    ) -> Dict[str, float]:
+    def extract_scene_features(self, scenes: List[Any], video_duration: float) -> Dict[str, float]:
         """Extract scene-related features"""
         cut_times = self._extract_cut_times(scenes)
         cut_density = len(cut_times) / max(1.0, video_duration)
@@ -232,7 +230,9 @@ class EditPlanGenerator:
             start_time = float(window.get("start", 0.0))
             end_time = float(window.get("end", start_time))
             if end_time > start_time:
-                edits.append({"action_type": "keep", "params": {"start": start_time, "end": end_time}})
+                edits.append(
+                    {"action_type": "keep", "params": {"start": start_time, "end": end_time}}
+                )
 
         # Add cut actions at scene boundaries
         for cut_time in cut_times:
@@ -324,4 +324,3 @@ def get_planning_service() -> PlanningService:
     if _planning_service is None:
         _planning_service = PlanningService()
     return _planning_service
-

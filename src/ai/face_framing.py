@@ -10,9 +10,10 @@ Analyzes video frames to:
 """
 
 import logging
-from typing import List, Optional, Tuple
 from dataclasses import dataclass
 from pathlib import Path
+from typing import List, Optional, Tuple
+
 import numpy as np
 
 from src.config.features import get_config

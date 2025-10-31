@@ -7,11 +7,11 @@ allowing AutoResolve to directly manipulate timelines, clips, and render setting
 """
 
 import logging
-import time
-from typing import Dict, Optional, Any, Tuple
-from pathlib import Path
-from dataclasses import dataclass
 import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, Optional, Tuple
 
 from src.config.features import get_config
 

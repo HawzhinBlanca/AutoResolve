@@ -3,11 +3,12 @@ Real B-roll quality scoring implementation
 Replaces placeholder with actual video quality metrics
 """
 
-import numpy as np
-import cv2
-import torch
-from typing import Dict, Any, Optional, List
 import logging
+from typing import Any, Dict, List, Optional
+
+import cv2
+import numpy as np
+import torch
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

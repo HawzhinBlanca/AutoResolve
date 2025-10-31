@@ -1,14 +1,17 @@
 """Tests for embedders/vjepa_embedder.py"""
-import pytest
+
+from unittest.mock import MagicMock, Mock, PropertyMock, patch
+
 import numpy as np
+import pytest
 import torch
-from unittest.mock import Mock, MagicMock, patch, PropertyMock
+
 from src.embedders.vjepa_embedder import (
-    VJEPAEmbedder,
-    TimeSformerModel,
     DividedSpaceTimeAttention,
+    DropPath,
     Mlp,
-    DropPath
+    TimeSformerModel,
+    VJEPAEmbedder,
 )
 
 
@@ -23,7 +26,7 @@ class TestTimeSformerModel:
             num_frames=8,
             embed_dim=384,  # Smaller for testing
             depth=2,  # Small depth
-            num_heads=6
+            num_heads=6,
         )
 
         assert model.img_size == 224
@@ -34,12 +37,7 @@ class TestTimeSformerModel:
     def test_model_forward_pass(self):
         """Test model forward pass shape"""
         model = TimeSformerModel(
-            img_size=224,
-            patch_size=16,
-            num_frames=4,
-            embed_dim=192,
-            depth=1,
-            num_heads=3
+            img_size=224, patch_size=16, num_frames=4, embed_dim=192, depth=1, num_heads=3
         )
 
         # Create dummy input: (batch, frames, channels, height, width)
@@ -58,12 +56,7 @@ class TestDividedSpaceTimeAttention:
 
     def test_attention_initialization(self):
         """Test attention initialization"""
-        attn = DividedSpaceTimeAttention(
-            dim=384,
-            num_heads=6,
-            qkv_bias=True,
-            num_frames=8
-        )
+        attn = DividedSpaceTimeAttention(dim=384, num_heads=6, qkv_bias=True, num_frames=8)
 
         assert attn.dim == 384
         assert attn.num_heads == 6
@@ -75,21 +68,13 @@ class TestMlp:
 
     def test_mlp_initialization(self):
         """Test MLP initialization"""
-        mlp = Mlp(
-            in_features=384,
-            hidden_features=1536,
-            drop=0.1
-        )
+        mlp = Mlp(in_features=384, hidden_features=1536, drop=0.1)
 
         assert mlp is not None
 
     def test_mlp_forward(self):
         """Test MLP forward pass"""
-        mlp = Mlp(
-            in_features=384,
-            hidden_features=1536,
-            drop=0.0
-        )
+        mlp = Mlp(in_features=384, hidden_features=1536, drop=0.0)
 
         x = torch.randn(2, 10, 384)
 
@@ -123,32 +108,32 @@ class TestDropPath:
 class TestVJEPAEmbedderInit:
     """Test VJEPAEmbedder initialization"""
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
     def test_initialization_basic(self, mock_mem, mock_seeds):
         """Test basic embedder initialization"""
         embedder = VJEPAEmbedder(use_real_vjepa2=False)
 
         assert embedder is not None
-        assert hasattr(embedder, 'device')
-        assert hasattr(embedder, 'model')
+        assert hasattr(embedder, "device")
+        assert hasattr(embedder, "model")
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.torch.cuda.is_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.torch.cuda.is_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
     def test_device_selection_cuda(self, mock_cuda, mock_mem, mock_seeds):
         """Test CUDA device selection"""
         embedder = VJEPAEmbedder(use_real_vjepa2=False)
 
         assert embedder.device.type == "cuda"
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.torch.cuda.is_available', return_value=False)
-    @patch('src.embedders.vjepa_embedder.torch.backends.mps.is_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.torch.cuda.is_available", return_value=False)
+    @patch("src.embedders.vjepa_embedder.torch.backends.mps.is_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
     def test_device_selection_mps(self, mock_mps, mock_cuda, mock_mem, mock_seeds):
         """Test MPS device selection"""
         embedder = VJEPAEmbedder(use_real_vjepa2=False)
@@ -156,54 +141,50 @@ class TestVJEPAEmbedderInit:
         assert embedder.device.type == "mps"
         assert embedder.dtype == torch.float32  # MPS uses float32
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.torch.cuda.is_available', return_value=False)
-    @patch('src.embedders.vjepa_embedder.torch.backends.mps.is_available', return_value=False)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.torch.cuda.is_available", return_value=False)
+    @patch("src.embedders.vjepa_embedder.torch.backends.mps.is_available", return_value=False)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
     def test_device_selection_cpu(self, mock_mps, mock_cuda, mock_mem, mock_seeds):
         """Test CPU device selection"""
         embedder = VJEPAEmbedder(use_real_vjepa2=False)
 
         assert embedder.device == torch.device("cpu")
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
     def test_model_size_base(self, mock_mem, mock_seeds):
         """Test base model size"""
         embedder = VJEPAEmbedder(model_size="base", use_real_vjepa2=False)
 
         assert embedder.embed_dim == 768
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
     def test_model_size_large(self, mock_mem, mock_seeds):
         """Test large model size"""
         embedder = VJEPAEmbedder(model_size="large", use_real_vjepa2=False)
 
         assert embedder.embed_dim == 1024
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=False)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=False)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
     def test_memory_constrained_fallback(self, mock_mem, mock_seeds):
         """Test fallback to base model when memory constrained"""
-        embedder = VJEPAEmbedder(
-            model_size="large",
-            memory_safe_mode=True,
-            use_real_vjepa2=False
-        )
+        embedder = VJEPAEmbedder(model_size="large", memory_safe_mode=True, use_real_vjepa2=False)
 
         # Should fall back to base model
         assert embedder.embed_dim == 768
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', True)
-    @patch('src.embedders.vjepa_embedder.AutoModel')
-    @patch('src.embedders.vjepa_embedder.VideoMAEImageProcessor')
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", True)
+    @patch("src.embedders.vjepa_embedder.AutoModel")
+    @patch("src.embedders.vjepa_embedder.VideoMAEImageProcessor")
     def test_vjepa2_loading(self, mock_processor, mock_model, mock_mem, mock_seeds):
         """Test V-JEPA-2 model loading"""
         # Mock successful model loading
@@ -219,10 +200,10 @@ class TestVJEPAEmbedderInit:
         assert embedder.use_real_vjepa2 is True
         assert embedder.embed_dim == 1024
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', True)
-    @patch('src.embedders.vjepa_embedder.AutoModel')
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", True)
+    @patch("src.embedders.vjepa_embedder.AutoModel")
     def test_vjepa2_fallback_on_error(self, mock_model, mock_mem, mock_seeds):
         """Test fallback to TimeSformer when V-JEPA-2 fails"""
         # Mock loading failure
@@ -232,16 +213,16 @@ class TestVJEPAEmbedderInit:
 
         # Should fall back
         assert embedder.use_real_vjepa2 is False
-        assert hasattr(embedder, 'model')
+        assert hasattr(embedder, "model")
 
 
 class TestVJEPAEmbedderCheckpoints:
     """Test checkpoint functionality"""
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
-    @patch('src.embedders.vjepa_embedder.torch.save')
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
+    @patch("src.embedders.vjepa_embedder.torch.save")
     def test_save_checkpoint(self, mock_save, mock_mem, mock_seeds):
         """Test saving checkpoint"""
         embedder = VJEPAEmbedder(use_real_vjepa2=False)
@@ -253,18 +234,15 @@ class TestVJEPAEmbedderCheckpoints:
         assert "model_state_dict" in args[0]
         assert "config" in args[0]
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
-    @patch('src.embedders.vjepa_embedder.torch.load')
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
+    @patch("src.embedders.vjepa_embedder.torch.load")
     def test_load_checkpoint(self, mock_load, mock_mem, mock_seeds):
         """Test loading checkpoint"""
         mock_checkpoint = {
             "model_state_dict": {},
-            "config": {
-                "model_size": "base",
-                "embed_dim": 768
-            }
+            "config": {"model_size": "base", "embed_dim": 768},
         }
         mock_load.return_value = mock_checkpoint
 
@@ -273,9 +251,9 @@ class TestVJEPAEmbedderCheckpoints:
 
         mock_load.assert_called_once()
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
     def test_compute_weights_hash(self, mock_mem, mock_seeds):
         """Test weights hash computation"""
         embedder = VJEPAEmbedder(use_real_vjepa2=False)
@@ -292,10 +270,10 @@ class TestVJEPAEmbedderCheckpoints:
 class TestVJEPAEmbedderVideoProcessing:
     """Test video processing methods"""
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
-    @patch('src.embedders.vjepa_embedder.av')
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
+    @patch("src.embedders.vjepa_embedder.av")
     def test_read_video_frames(self, mock_av, mock_mem, mock_seeds):
         """Test reading video frames"""
         # Mock video container
@@ -322,9 +300,9 @@ class TestVJEPAEmbedderVideoProcessing:
         assert len(frames) == 16
         assert frames[0].shape == (224, 224, 3)
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
     def test_preprocess_frames_timeformer(self, mock_mem, mock_seeds):
         """Test preprocessing frames for TimeSformer"""
         embedder = VJEPAEmbedder(use_real_vjepa2=False)
@@ -339,9 +317,9 @@ class TestVJEPAEmbedderVideoProcessing:
         assert result.shape[1] == 16  # frames
         assert result.shape[2] == 3  # channels
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
     def test_temporal_attention_pooling(self, mock_mem, mock_seeds):
         """Test temporal attention pooling"""
         embedder = VJEPAEmbedder(use_real_vjepa2=False)
@@ -361,19 +339,19 @@ class TestVJEPAEmbedderVideoProcessing:
 class TestVJEPAEmbedderEmbedding:
     """Test full embedding generation"""
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
-    @patch('src.embedders.vjepa_embedder.load')
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
+    @patch("src.embedders.vjepa_embedder.load")
     def test_embed_segments_with_cache(self, mock_cache_load, mock_mem, mock_seeds):
         """Test embedding with cache hit"""
         # Mock cache hit
         cached_result = {
             "segments": [
                 {"t0": 0.0, "t1": 5.0, "emb": [0.1] * 768},
-                {"t0": 5.0, "t1": 10.0, "emb": [0.2] * 768}
+                {"t0": 5.0, "t1": 10.0, "emb": [0.2] * 768},
             ],
-            "metadata": {"video_duration": 10.0, "fps": 1.0}
+            "metadata": {"video_duration": 10.0, "fps": 1.0},
         }
         mock_cache_load.return_value = cached_result
 
@@ -384,13 +362,15 @@ class TestVJEPAEmbedderEmbedding:
         assert segments[0]["t0"] == 0.0
         mock_cache_load.assert_called_once()
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
-    @patch('src.embedders.vjepa_embedder.load', return_value=None)
-    @patch('src.embedders.vjepa_embedder.save')
-    @patch('src.embedders.vjepa_embedder.av')
-    def test_embed_segments_cache_miss(self, mock_av, mock_cache_save, mock_cache_load, mock_mem, mock_seeds):
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
+    @patch("src.embedders.vjepa_embedder.load", return_value=None)
+    @patch("src.embedders.vjepa_embedder.save")
+    @patch("src.embedders.vjepa_embedder.av")
+    def test_embed_segments_cache_miss(
+        self, mock_av, mock_cache_save, mock_cache_load, mock_mem, mock_seeds
+    ):
         """Test embedding generation without cache"""
         # Mock video container
         mock_container = MagicMock()
@@ -414,20 +394,22 @@ class TestVJEPAEmbedderEmbedding:
         embedder = VJEPAEmbedder(use_real_vjepa2=False)
 
         # Mock model forward pass
-        with patch.object(embedder.model, 'forward') as mock_forward:
+        with patch.object(embedder.model, "forward") as mock_forward:
             mock_output = torch.randn(1, 800, 768)
             mock_forward.return_value = mock_output
 
-            segments, metadata = embedder.embed_segments("/test/video.mp4", segment_duration=5.0, fps=1.0)
+            segments, metadata = embedder.embed_segments(
+                "/test/video.mp4", segment_duration=5.0, fps=1.0
+            )
 
         assert isinstance(segments, list)
         assert isinstance(metadata, dict)
         assert "video_duration" in metadata
 
-    @patch('src.embedders.vjepa_embedder.set_seeds')
-    @patch('src.embedders.vjepa_embedder.check_memory_available', return_value=True)
-    @patch('src.embedders.vjepa_embedder.HAS_VJEPA2', False)
-    @patch('src.embedders.vjepa_embedder.av')
+    @patch("src.embedders.vjepa_embedder.set_seeds")
+    @patch("src.embedders.vjepa_embedder.check_memory_available", return_value=True)
+    @patch("src.embedders.vjepa_embedder.HAS_VJEPA2", False)
+    @patch("src.embedders.vjepa_embedder.av")
     def test_embed_segments_invalid_video(self, mock_av, mock_mem, mock_seeds):
         """Test error handling for invalid video"""
         mock_av.open.side_effect = Exception("Cannot open video")

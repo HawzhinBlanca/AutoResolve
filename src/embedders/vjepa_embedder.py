@@ -4,22 +4,23 @@ Real implementation using TimeSformer as the backbone (Facebook's video transfor
 No mocks, no placeholders - production ready
 """
 
+import configparser
+import hashlib
+import json
+import logging
+import os
+import time
+import warnings
+from typing import Dict, List, Optional, Tuple
+
+import av
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import av
-import numpy as np
-import os
-import configparser
-import json
-import time
-import hashlib
-import warnings
-from typing import List, Dict, Tuple, Optional
-import logging
 
-from src.utils.memory import Budget, enforce_budget, rss_gb, set_seeds, check_memory_available
 from src.utils.cache import key, load, save
+from src.utils.memory import Budget, check_memory_available, enforce_budget, rss_gb, set_seeds
 
 # Try to import transformers V-JEPA-2 support
 try:

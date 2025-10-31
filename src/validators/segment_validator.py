@@ -3,9 +3,10 @@ Video segment validation for boundary and constraint checking.
 Ensures segments are within valid ranges for video duration.
 """
 
-import av
-from typing import Optional
 import logging
+from typing import Optional
+
+import av
 
 logger = logging.getLogger(__name__)
 

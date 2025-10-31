@@ -237,12 +237,12 @@ Edit `static/js/app.js` to:
 
 ## 🎊 What You Get
 
-✅ **Professional UI** - Modern, beautiful design  
-✅ **Real-time Feedback** - Know what's happening  
-✅ **Easy to Use** - Drag & drop simplicity  
-✅ **Fully Functional** - Complete workflow  
-✅ **Responsive** - Works on any screen  
-✅ **No Setup** - Just open and use  
+✅ **Professional UI** - Modern, beautiful design
+✅ **Real-time Feedback** - Know what's happening
+✅ **Easy to Use** - Drag & drop simplicity
+✅ **Fully Functional** - Complete workflow
+✅ **Responsive** - Works on any screen
+✅ **No Setup** - Just open and use
 
 ---
 
@@ -255,4 +255,3 @@ Edit `static/js/app.js` to:
 ---
 
 *Built with ❤️ for AutoResolve v3.2*
-

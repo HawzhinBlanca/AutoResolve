@@ -3,18 +3,19 @@ Rate Limiting Service - Strategy pattern with configurable backends
 Follows SRP, Strategy Pattern, and dependency injection
 """
 
-import time
+import logging
 import threading
+import time
 from abc import ABC, abstractmethod
 from typing import Dict, Optional
+
 from fastapi import HTTPException, Request
-import logging
 
 from src.config.constants import (
-    RATE_LIMIT_PIPELINE_PER_MINUTE,
-    RATE_LIMIT_LOGIN_PER_MINUTE,
-    RATE_LIMIT_DOWNLOAD_PER_MINUTE,
     RATE_LIMIT_BUCKET_CLEANUP_MINUTES,
+    RATE_LIMIT_DOWNLOAD_PER_MINUTE,
+    RATE_LIMIT_LOGIN_PER_MINUTE,
+    RATE_LIMIT_PIPELINE_PER_MINUTE,
 )
 
 logger = logging.getLogger(__name__)
@@ -123,7 +124,9 @@ class RateLimiter:
     def register_strategy(self, name: str, limit: int, window_seconds: int = 60) -> None:
         """Register a new rate limit strategy"""
         self._strategies[name] = RateLimitStrategy(name, limit, window_seconds)
-        logger.info(f"Registered rate limit strategy: {name} ({limit} requests / {window_seconds}s)")
+        logger.info(
+            f"Registered rate limit strategy: {name} ({limit} requests / {window_seconds}s)"
+        )
 
     def check_rate_limit(self, client_id: str, strategy_name: str) -> None:
         """
@@ -223,4 +226,3 @@ def rate_limit(strategy_name: str):
         limiter.check_rate_limit(client_id, strategy_name)
 
     return _check_rate_limit
-

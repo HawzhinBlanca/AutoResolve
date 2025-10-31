@@ -3,13 +3,13 @@ FFmpeg-based video exporter for AutoResolve
 Handles real MP4 export from timeline data
 """
 
-import os
 import logging
+import os
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Dict, List
-import tempfile
-import shutil
 
 logger = logging.getLogger(__name__)
 

@@ -3,17 +3,18 @@ Memory Stress Testing for AutoResolve v3.0
 Validates memory constraints with real 30-minute video workloads
 """
 
+import gc
+import json
+import logging
+import os
+import time
+import tracemalloc
+from pathlib import Path
+from typing import Any, Dict, List
+
+import numpy as np
 import psutil
 import torch
-import numpy as np
-import gc
-import time
-import json
-import os
-from pathlib import Path
-from typing import Dict, Any, List
-import logging
-import tracemalloc
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

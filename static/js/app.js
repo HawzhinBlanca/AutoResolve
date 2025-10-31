@@ -70,7 +70,7 @@ dropZone.addEventListener('dragleave', () => {
 dropZone.addEventListener('drop', (e) => {
     e.preventDefault();
     dropZone.classList.remove('drag-over');
-    
+
     if (e.dataTransfer.files.length > 0) {
         handleFile(e.dataTransfer.files[0]);
     }
@@ -149,7 +149,7 @@ async function handleFile(file) {
 function connectWebSocket(taskId) {
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${wsProtocol}//${window.location.host}/ws/${taskId}`;
-    
+
     ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
@@ -346,7 +346,7 @@ async function exportTimeline(format) {
         if (!response.ok) throw new Error('Export failed');
 
         const data = await response.json();
-        
+
         if (format === 'json') {
             downloadJSON(data, `timeline_${currentTaskId}.json`);
         } else {
@@ -368,7 +368,7 @@ cancelBtn.addEventListener('click', async () => {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
             });
-            
+
             if (ws) ws.close();
             stopStatusPolling();
             showSection('upload');

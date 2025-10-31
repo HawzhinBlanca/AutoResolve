@@ -14,10 +14,9 @@ Architecture:
 """
 
 import os
-from pathlib import Path
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Set
-
 
 # =============================================================================
 # ENVIRONMENT & PATHS
@@ -65,13 +64,16 @@ MIN_PASSWORD_LENGTH = 8
 BRUTE_FORCE_DELAY_SECONDS = 2
 
 # Allowed file types
-ALLOWED_VIDEO_EXTENSIONS: Set[str] = {
-    '.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v', '.flv'
-}
+ALLOWED_VIDEO_EXTENSIONS: Set[str] = {".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v", ".flv"}
 
 ALLOWED_MIME_TYPES: Set[str] = {
-    'video/mp4', 'video/quicktime', 'video/x-msvideo',
-    'video/x-matroska', 'video/webm', 'video/x-m4v', 'video/x-flv'
+    "video/mp4",
+    "video/quicktime",
+    "video/x-msvideo",
+    "video/x-matroska",
+    "video/webm",
+    "video/x-m4v",
+    "video/x-flv",
 }
 
 
@@ -267,10 +269,11 @@ FEATURE_ONE_CLICK_VIDEO_ENABLED = True
 # VALIDATION HELPER FUNCTIONS
 # =============================================================================
 
+
 def validate_constants() -> bool:
     """Validate all constants are properly configured"""
     issues = []
-    
+
     # Check directory existence (create if needed)
     for dir_path in [UPLOAD_DIR, EXPORT_DIR, CACHE_DIR]:
         if not dir_path.exists():
@@ -278,45 +281,46 @@ def validate_constants() -> bool:
                 dir_path.mkdir(parents=True, exist_ok=True)
             except Exception as e:
                 issues.append(f"Cannot create directory {dir_path}: {e}")
-    
+
     # Check JWT configuration in production
     if IS_PRODUCTION:
         jwt_secret = os.getenv("JWT_SECRET")
         if not jwt_secret or len(jwt_secret) < JWT_SECRET_MIN_LENGTH:
             issues.append("JWT_SECRET must be configured in production")
-    
+
     # Check memory limits
     if MAX_MEMORY_MB < MEMORY_WARNING_THRESHOLD_MB:
         issues.append("MAX_MEMORY_MB must be greater than MEMORY_WARNING_THRESHOLD_MB")
-    
+
     if issues:
         import logging
+
         logger = logging.getLogger(__name__)
         for issue in issues:
             logger.error(f"Configuration issue: {issue}")
         return False
-    
+
     return True
 
 
 @dataclass
 class RuntimeConfig:
     """Runtime configuration (can be modified at runtime)"""
+
     debug_mode: bool = IS_DEVELOPMENT
     verbose_logging: bool = IS_DEVELOPMENT
     enable_profiling: bool = False
     enable_metrics: bool = METRICS_COLLECTION_ENABLED
-    
+
     def to_dict(self):
         """Convert to dictionary"""
         return {
             "debug_mode": self.debug_mode,
             "verbose_logging": self.verbose_logging,
             "enable_profiling": self.enable_profiling,
-            "enable_metrics": self.enable_metrics
+            "enable_metrics": self.enable_metrics,
         }
 
 
 # Global runtime config instance
 runtime_config = RuntimeConfig()
-

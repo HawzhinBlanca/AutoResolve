@@ -20,10 +20,11 @@ Integrates with:
 """
 
 import logging
-from typing import Dict, Any, List, Optional, Tuple
 from dataclasses import dataclass, field
-from pathlib import Path
 from enum import Enum
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
 import numpy as np
 
 from src.config.features_v5 import get_v5_config
@@ -202,10 +203,7 @@ class SmartColorGrading:
 
             # Determine if correction is needed
             needs_correction = (
-                brightness < 0.3
-                or brightness > 0.8
-                or contrast < 0.4
-                or skin_tone_accuracy < 0.7
+                brightness < 0.3 or brightness > 0.8 or contrast < 0.4 or skin_tone_accuracy < 0.7
             )
 
             # Suggest LUT and profile
@@ -295,9 +293,7 @@ class SmartColorGrading:
             logger.error(f"Auto-grade failed: {e}")
             raise SmartColorGradingError(f"Auto-grading failed: {e}") from e
 
-    def apply_lut(
-        self, clip, lut_name: str, intensity: float = 1.0, node_index: int = 1
-    ) -> bool:
+    def apply_lut(self, clip, lut_name: str, intensity: float = 1.0, node_index: int = 1) -> bool:
         """
         Apply LUT to clip using Resolve API.
 
@@ -332,9 +328,7 @@ class SmartColorGrading:
                 result = clip.ApplyArriCdlLut(lut.file_path, node_index)
 
                 if not result:
-                    raise SmartColorGradingError(
-                        f"ApplyArriCdlLut() failed for {lut_name}"
-                    )
+                    raise SmartColorGradingError(f"ApplyArriCdlLut() failed for {lut_name}")
 
                 # Adjust intensity if not 1.0
                 if intensity != 1.0:
@@ -344,8 +338,7 @@ class SmartColorGrading:
                 return True
             else:
                 logger.warning(
-                    "ApplyArriCdlLut() not available. "
-                    "Requires DaVinci Resolve 20.2.2 or later."
+                    "ApplyArriCdlLut() not available. " "Requires DaVinci Resolve 20.2.2 or later."
                 )
                 return False
 
@@ -391,21 +384,15 @@ class SmartColorGrading:
             else:
                 # Match all clips in timeline
                 clips_to_match = self._get_all_timeline_items(timeline)
-                clips_to_match = [
-                    c for c in clips_to_match if c.GetName() != source_clip_name
-                ]
+                clips_to_match = [c for c in clips_to_match if c.GetName() != source_clip_name]
 
             results = []
 
             for target_clip in clips_to_match:
-                result = self._match_clip_to_reference(
-                    target_clip, source_clip, source_analysis
-                )
+                result = self._match_clip_to_reference(target_clip, source_clip, source_analysis)
                 results.append(result)
 
-            logger.info(
-                f"✓ Color matched {len(results)} clips to '{source_clip_name}'"
-            )
+            logger.info(f"✓ Color matched {len(results)} clips to '{source_clip_name}'")
             return results
 
         except Exception as e:
@@ -655,9 +642,7 @@ class SmartColorGrading:
         else:
             return ColorProfile.NATURAL
 
-    def _apply_grade_to_item(
-        self, item, profile: ColorProfile, platform: Optional[str]
-    ) -> bool:
+    def _apply_grade_to_item(self, item, profile: ColorProfile, platform: Optional[str]) -> bool:
         """Apply grading to single timeline item"""
         try:
             # Get appropriate preset
@@ -734,17 +719,14 @@ class SmartColorGrading:
         target_analysis = self.analyze_clip(target_clip)
 
         # Calculate similarity before
-        similarity_before = self._calculate_color_similarity(
-            source_analysis, target_analysis
-        )
+        similarity_before = self._calculate_color_similarity(source_analysis, target_analysis)
 
         # Calculate adjustments
         adjustments = {
             "brightness": source_analysis.brightness - target_analysis.brightness,
             "contrast": source_analysis.contrast - target_analysis.contrast,
             "saturation": source_analysis.saturation - target_analysis.saturation,
-            "temperature": source_analysis.color_temperature
-            - target_analysis.color_temperature,
+            "temperature": source_analysis.color_temperature - target_analysis.color_temperature,
         }
 
         # Apply adjustments (would use Resolve API)

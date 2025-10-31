@@ -3,23 +3,23 @@ Authentication Service - Clean, testable auth with dependency injection
 Follows SRP, dependency injection, and secure coding practices
 """
 
-import os
 import json
+import logging
+import os
 import threading
 from abc import ABC, abstractmethod
 from datetime import datetime, timedelta
-from typing import Dict, Optional, Any
-import logging
+from typing import Any, Dict, Optional
 
-from fastapi import HTTPException
-import jwt
 import bcrypt
+import jwt
+from fastapi import HTTPException
 
 from src.config.constants import (
-    JWT_ACCESS_TOKEN_TTL_SECONDS,
-    JWT_REFRESH_TOKEN_TTL_SECONDS,
-    JWT_ALGORITHM,
     AUTH_MIN_PASSWORD_LENGTH,
+    JWT_ACCESS_TOKEN_TTL_SECONDS,
+    JWT_ALGORITHM,
+    JWT_REFRESH_TOKEN_TTL_SECONDS,
 )
 
 logger = logging.getLogger(__name__)
@@ -54,7 +54,7 @@ class BcryptHasher(PasswordHasher):
 class TokenManager:
     """
     Manages JWT token generation, validation, and refresh.
-    
+
     PRODUCTION FIX:
     - Redis-backed token storage (distributed)
     - Automatic fallback to in-memory
@@ -68,20 +68,21 @@ class TokenManager:
         access_ttl: int = JWT_ACCESS_TOKEN_TTL_SECONDS,
         refresh_ttl: int = JWT_REFRESH_TOKEN_TTL_SECONDS,
         algorithm: str = JWT_ALGORITHM,
-        token_store = None,
+        token_store=None,
     ):
         self.jwt_secret = jwt_secret or self._get_jwt_secret()
         self.access_ttl = access_ttl
         self.refresh_ttl = refresh_ttl
         self.algorithm = algorithm
-        
+
         # PRODUCTION FIX: Use Redis token store instead of in-memory dict
         if token_store is None:
             from src.services.redis_token_store import get_token_store
+
             self._token_store = get_token_store()
         else:
             self._token_store = token_store
-        
+
         logger.info("✓ TokenManager initialized with distributed storage")
 
     def _get_jwt_secret(self) -> str:
@@ -137,7 +138,7 @@ class TokenManager:
     def _create_refresh_token(self, username: str, issued_at: datetime) -> str:
         """
         Create refresh token and store in distributed storage
-        
+
         PRODUCTION FIX: Uses Redis for persistence and scaling
         """
         expiration = issued_at + timedelta(seconds=self.refresh_ttl)
@@ -151,9 +152,7 @@ class TokenManager:
 
         # Store in Redis (persists across restarts, supports horizontal scaling)
         self._token_store.store_refresh_token(
-            token=refresh_token,
-            username=username,
-            ttl_seconds=self.refresh_ttl
+            token=refresh_token, username=username, ttl_seconds=self.refresh_ttl
         )
 
         return refresh_token
@@ -182,7 +181,7 @@ class TokenManager:
     def refresh_access_token(self, refresh_token: str) -> Dict[str, Any]:
         """
         Generate new access token from valid refresh token.
-        
+
         PRODUCTION FIX: Uses Redis for token validation
 
         Args:
@@ -218,7 +217,7 @@ class TokenManager:
     def revoke_refresh_token(self, refresh_token: str) -> bool:
         """
         Revoke a refresh token (logout)
-        
+
         PRODUCTION FIX: Uses Redis for distributed token revocation
         """
         return self._token_store.revoke_refresh_token(refresh_token)
@@ -371,4 +370,3 @@ def get_auth_service() -> AuthenticationService:
     if _auth_service is None:
         _auth_service = AuthenticationService()
     return _auth_service
-
