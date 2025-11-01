@@ -1,0 +1,1653 @@
+[main]	INFO	profile include tests: None
+[main]	INFO	profile exclude tests: None
+[main]	INFO	cli include tests: None
+[main]	INFO	cli exclude tests: None
+[main]	INFO	running on Python 3.11.5
+[node_visitor]	WARNING	Unable to find qualified name for module: backend_service_final.py
+Working... ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 100% 0:00:01
+
+Run started:2025-10-31 21:29:44.704211
+
+Test results:
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: backend_service_final.py:472:8
+471	            await websocket.close()
+472	        except Exception:  # pylint: disable=broad-except
+473	            pass
+474
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'change-me'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b105_hardcoded_password_string.html
+   Location: backend_service_final.py:552:31
+551	    secret = os.getenv("JWT_SECRET")
+552	    if not secret or secret == "change-me":
+553	        if _env in {"prod", "production"}:
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: backend_service_final.py:916:12
+915	                cuts.append(float(sc.get("start", 0.0)))
+916	            except Exception:
+917	                pass
+918	        elif isinstance(sc, (int, float)):
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: backend_service_final.py:995:4
+994	                    return [float(x) for x in w]
+995	    except Exception:
+996	        pass
+997	    return list(_DEFAULT_WEIGHTS)
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: backend_service_final.py:1044:4
+1043	        path.write_text(_json.dumps(out, indent=2))
+1044	    except Exception:
+1045	        pass
+1046	    return out["weights"]
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: backend_service_final.py:1078:12
+1077	                cut_times.append(float(sc.get("start", 0.0)))
+1078	            except Exception:
+1079	                pass
+1080	        elif isinstance(sc, (int, float)):
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: backend_service_final.py:1505:8
+1504	            _ = pytector.scan(payload, mode="strict")  # may raise if malicious
+1505	        except Exception:
+1506	            pass
+1507	        from src.security.path_validator import validate_input_path
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: backend_service_final.py:1934:8
+1933	            disconnected_count += 1
+1934	        except Exception:  # pylint: disable=broad-except
+1935	            pass
+1936
+
+--------------------------------------------------
+>> Issue: [B104:hardcoded_bind_all_interfaces] Possible binding to all interfaces.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-605 (https://cwe.mitre.org/data/definitions/605.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b104_hardcoded_bind_all_interfaces.html
+   Location: backend_service_final.py:1973:13
+1972	        app,
+1973	        host="0.0.0.0",
+1974	        port=int(os.getenv("BACKEND_PORT", "8000")),
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/audio/fairlight_automation.py:398:12
+397	                return timeline.GetFairlightPresets()
+398	            except Exception:
+399	                pass
+400
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/backend/constants.py:36:38
+35	CACHE_DIR = Path(os.getenv("CACHE_DIR", str(BASE_DIR / "cache"))).resolve()
+36	TEMP_DIR = Path(os.getenv("TEMP_DIR", "/tmp")).resolve()
+37	STATIC_DIR = BASE_DIR / "static"
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/backend/pipeline/manager.py:327:8
+326	        import json as _json
+327	        import subprocess
+328	        from pathlib import Path
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/backend/pipeline/manager.py:353:21
+352	                timeout=30,
+353	                shell=False,
+354	                check=False,
+355	            )
+356
+357	            if result.returncode == 0:
+358	                try:
+359	                    data = _json.loads(result.stdout)
+360	                    return float(data.get("format", {}).get("duration", 0.0) or 0.0)
+361	                except (_json.JSONDecodeError, ValueError, TypeError):
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/backend/reliability.py:149:12
+148	                closed += 1
+149	            except Exception:
+150	                pass
+151
+
+--------------------------------------------------
+>> Issue: [B403:blacklist] Consider possible security implications associated with pickle module.
+   Severity: Low   Confidence: High
+   CWE: CWE-502 (https://cwe.mitre.org/data/definitions/502.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b403-import-pickle
+   Location: src/collaboration/editor_sync.py:12:0
+11	import logging
+12	import pickle
+13	import sqlite3
+
+--------------------------------------------------
+>> Issue: [B301:blacklist] Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.
+   Severity: Medium   Confidence: High
+   CWE: CWE-502 (https://cwe.mitre.org/data/definitions/502.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b301-pickle
+   Location: src/collaboration/editor_sync.py:368:31
+367	                    parent_version=row[3],
+368	                    operations=pickle.loads(row[4]),
+369	                    state_snapshot=pickle.loads(row[5]),
+
+--------------------------------------------------
+>> Issue: [B301:blacklist] Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.
+   Severity: Medium   Confidence: High
+   CWE: CWE-502 (https://cwe.mitre.org/data/definitions/502.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b301-pickle
+   Location: src/collaboration/editor_sync.py:369:35
+368	                    operations=pickle.loads(row[4]),
+369	                    state_snapshot=pickle.loads(row[5]),
+370	                    created_by=row[6],
+
+--------------------------------------------------
+>> Issue: [B301:blacklist] Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.
+   Severity: Medium   Confidence: High
+   CWE: CWE-502 (https://cwe.mitre.org/data/definitions/502.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b301-pickle
+   Location: src/collaboration/editor_sync.py:399:35
+398	                        parent_version=row[3],
+399	                        operations=pickle.loads(row[4]),
+400	                        state_snapshot=pickle.loads(row[5]),
+
+--------------------------------------------------
+>> Issue: [B301:blacklist] Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.
+   Severity: Medium   Confidence: High
+   CWE: CWE-502 (https://cwe.mitre.org/data/definitions/502.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b301-pickle
+   Location: src/collaboration/editor_sync.py:400:39
+399	                        operations=pickle.loads(row[4]),
+400	                        state_snapshot=pickle.loads(row[5]),
+401	                        created_by=row[6],
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/collaboration/editor_sync.py:420:46
+419	        self.operation_queue: asyncio.Queue = asyncio.Queue()
+420	        self.version_control = VersionControl("/tmp/collab_versions.db")
+421	        self.redis = None  # For distributed setup
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/collaboration/editor_sync.py:632:16
+631	                    await websocket.send(message_json)
+632	                except:
+633	                    # Connection lost
+634	                    pass
+635
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/color/lut_manager.py:620:25
+619	    # Initialize manager
+620	    manager = LUTManager("/tmp/luts")
+621
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/color/lut_manager.py:634:42
+633	    # Export LUT
+634	    manager.export_lut("Film_Kodak_2383", "/tmp/kodak.cube")
+635
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/core/quality_analyzer.py:16:0
+15	import logging
+16	import subprocess
+17	from abc import ABC, abstractmethod
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/core/quality_analyzer.py:152:21
+151	        try:
+152	            result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+153	            if result.returncode == 0:
+
+--------------------------------------------------
+>> Issue: [B112:try_except_continue] Try, Except, Continue detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b112_try_except_continue.html
+   Location: src/director/creative_director.py:400:16
+399	                    gold.append([float(it[0]), float(it[1])])
+400	                except Exception:
+401	                    continue
+402
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/embedders/vjepa_embedder.py:885:24
+884	                            del frame_tensor
+885	                        except:
+886	                            pass
+887	                    gc.collect()
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/eval/generate_proof_pack.py:13:0
+12	import platform
+13	import subprocess
+14	import sys
+
+--------------------------------------------------
+>> Issue: [B607:start_process_with_partial_path] Starting a process with a partial executable path
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b607_start_process_with_partial_path.html
+   Location: src/eval/generate_proof_pack.py:31:17
+30	    try:
+31	        result = subprocess.run(["pip", "list", "--format=json"], capture_output=True, text=True)
+32	        if result.returncode == 0:
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/eval/generate_proof_pack.py:31:17
+30	    try:
+31	        result = subprocess.run(["pip", "list", "--format=json"], capture_output=True, text=True)
+32	        if result.returncode == 0:
+
+--------------------------------------------------
+>> Issue: [B607:start_process_with_partial_path] Starting a process with a partial executable path
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b607_start_process_with_partial_path.html
+   Location: src/eval/generate_proof_pack.py:40:17
+39	    try:
+40	        commit = subprocess.run(
+41	            ["git", "rev-parse", "HEAD"], capture_output=True, text=True
+42	        ).stdout.strip()
+43	        branch = subprocess.run(
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/eval/generate_proof_pack.py:40:17
+39	    try:
+40	        commit = subprocess.run(
+41	            ["git", "rev-parse", "HEAD"], capture_output=True, text=True
+42	        ).stdout.strip()
+43	        branch = subprocess.run(
+
+--------------------------------------------------
+>> Issue: [B607:start_process_with_partial_path] Starting a process with a partial executable path
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b607_start_process_with_partial_path.html
+   Location: src/eval/generate_proof_pack.py:43:17
+42	        ).stdout.strip()
+43	        branch = subprocess.run(
+44	            ["git", "branch", "--show-current"], capture_output=True, text=True
+45	        ).stdout.strip()
+46	        env["git"] = {"commit": commit, "branch": branch}
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/eval/generate_proof_pack.py:43:17
+42	        ).stdout.strip()
+43	        branch = subprocess.run(
+44	            ["git", "branch", "--show-current"], capture_output=True, text=True
+45	        ).stdout.strip()
+46	        env["git"] = {"commit": commit, "branch": branch}
+
+--------------------------------------------------
+>> Issue: [B607:start_process_with_partial_path] Starting a process with a partial executable path
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b607_start_process_with_partial_path.html
+   Location: src/eval/generate_proof_pack.py:56:17
+55	    try:
+56	        result = subprocess.run(
+57	            ["python3", "verify_blueprint3_structure.py"], capture_output=True, text=True
+58	        )
+59	        compliant = result.returncode == 0
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/eval/generate_proof_pack.py:56:17
+55	    try:
+56	        result = subprocess.run(
+57	            ["python3", "verify_blueprint3_structure.py"], capture_output=True, text=True
+58	        )
+59	        compliant = result.returncode == 0
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/export/ffmpeg_exporter.py:9:0
+8	import shutil
+9	import subprocess
+10	import tempfile
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/export/ffmpeg_exporter.py:110:22
+109	            # Execute FFmpeg
+110	            process = subprocess.Popen(
+111	                cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True
+112	            )
+113
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/export/ffmpeg_exporter.py:119:12
+118	                os.unlink(concat_path)
+119	            except:
+120	                pass
+121
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/export/ffmpeg_exporter.py:220:22
+219
+220	            process = subprocess.run(cmd, capture_output=True, text=True)
+221
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/export/ffmpeg_exporter.py:238:62
+237
+238	    def create_proxy(self, source_path: str, proxy_dir: str = "/tmp/proxies") -> str:
+239	        """Create low-res proxy for editing"""
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/export/ffmpeg_exporter.py:266:12
+265
+266	            subprocess.run(cmd, capture_output=True, check=True)
+267	            return proxy_path
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/motion/tracker.py:599:20
+598	        method=TrackingMethod.OPTICAL_FLOW,
+599	        output_path="/tmp/tracking_data.json",
+600	    )
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/motion/tracker.py:607:8
+606	        "/Users/hawzhin/Videos/test_30s.mp4",
+607	        "/tmp/stabilized_output.mp4",
+608	        mode=StabilizationMode.SMOOTH,
+609	    )
+610
+611	    if success:
+612	        print("✅ Video stabilized successfully")
+
+--------------------------------------------------
+>> Issue: [B405:blacklist] Using xml.etree.ElementTree to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.etree.ElementTree with the equivalent defusedxml package, or make sure defusedxml.defuse_stdlib() is called.
+   Severity: Low   Confidence: High
+   CWE: CWE-20 (https://cwe.mitre.org/data/definitions/20.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b405-import-xml-etree
+   Location: src/ops/edl.py:13:0
+12	import sys
+13	import xml.etree.ElementTree as ET
+14	from pathlib import Path
+
+--------------------------------------------------
+>> Issue: [B408:blacklist] Using minidom to parse untrusted XML data is known to be vulnerable to XML attacks. Replace minidom with the equivalent defusedxml package, or make sure defusedxml.defuse_stdlib() is called.
+   Severity: Low   Confidence: High
+   CWE: CWE-20 (https://cwe.mitre.org/data/definitions/20.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b408-import-xml-minidom
+   Location: src/ops/edl.py:16:0
+15	from typing import Dict, List
+16	from xml.dom import minidom
+17
+
+--------------------------------------------------
+>> Issue: [B318:blacklist] Using xml.dom.minidom.parseString to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.dom.minidom.parseString with its defusedxml equivalent function or make sure defusedxml.defuse_stdlib() is called
+   Severity: Medium   Confidence: High
+   CWE: CWE-20 (https://cwe.mitre.org/data/definitions/20.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b313-b320-xml-bad-minidom
+   Location: src/ops/edl.py:208:10
+207	    xml_str = ET.tostring(fcpxml, encoding="unicode")
+208	    dom = minidom.parseString(xml_str)
+209	    pretty_xml = dom.toprettyxml(indent="  ")
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/ops/media.py:12:0
+11	import json
+12	import subprocess
+13	import sys
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/ops/media.py:69:13
+68	    start_time = time.time()
+69	    result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+70
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/ops/media.py:85:19
+84	    ]
+85	    probe_result = subprocess.run(probe_cmd, capture_output=True, text=True, timeout=30)
+86
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/ops/media.py:156:13
+155	    start_time = time.time()
+156	    result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+157
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/ops/media.py:175:19
+174	    ]
+175	    probe_result = subprocess.run(probe_cmd, capture_output=True, text=True, timeout=30)
+176
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/ops/media.py:250:13
+249	    start_time = time.time()
+250	    result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+251
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/ops/media.py:288:13
+287
+288	    result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+289
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/ops/openrouter.py:146:8
+145	            spend_file.write_text(json.dumps({"total": self.daily_spend}))
+146	        except Exception:
+147	            # Non-fatal; keep in-memory counter
+148	            pass
+149
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/ops/resolve_api.py:12:0
+11	import os
+12	import subprocess
+13	import time
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/ops/resolve_api.py:76:26
+75	            # Save script to temp file
+76	            script_path = "/tmp/resolve_script.py"
+77	            with open(script_path, "w") as f:
+
+--------------------------------------------------
+>> Issue: [B607:start_process_with_partial_path] Starting a process with a partial executable path
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b607_start_process_with_partial_path.html
+   Location: src/ops/resolve_api.py:154:21
+153	        try:
+154	            result = subprocess.run(["pgrep", "-f", "Resolve"], capture_output=True, timeout=5)
+155	            return result.returncode == 0
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/ops/resolve_api.py:154:21
+153	        try:
+154	            result = subprocess.run(["pgrep", "-f", "Resolve"], capture_output=True, timeout=5)
+155	            return result.returncode == 0
+
+--------------------------------------------------
+>> Issue: [B607:start_process_with_partial_path] Starting a process with a partial executable path
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b607_start_process_with_partial_path.html
+   Location: src/ops/resolve_api.py:170:20
+169	                if os.path.exists(path):
+170	                    subprocess.Popen(["open", path])
+171	                    # Wait for startup
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/ops/resolve_api.py:170:20
+169	                if os.path.exists(path):
+170	                    subprocess.Popen(["open", path])
+171	                    # Wait for startup
+
+--------------------------------------------------
+>> Issue: [B607:start_process_with_partial_path] Starting a process with a partial executable path
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b607_start_process_with_partial_path.html
+   Location: src/ops/resolve_api.py:230:21
+229	            # For now, we'll just execute it as a subprocess
+230	            result = subprocess.run(
+231	                ["python", script_path], capture_output=True, timeout=self.timeout_s
+232	            )
+233	            return result.returncode == 0
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/ops/resolve_api.py:230:21
+229	            # For now, we'll just execute it as a subprocess
+230	            result = subprocess.run(
+231	                ["python", script_path], capture_output=True, timeout=self.timeout_s
+232	            )
+233	            return result.returncode == 0
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/ops/resolve_api.py:241:22
+240	        script_content = self._generate_color_grade_script(clip_id, grade_data)
+241	        script_path = "/tmp/resolve_color_grade_script.py"
+242	        with open(script_path, "w") as f:
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/ops/shortsify.py:12:0
+11	import os
+12	import subprocess
+13	import time
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/ops/shortsify.py:264:16
+263	            with open(os.devnull, "wb") as devnull:
+264	                subprocess.run(cmd, check=True, stdout=devnull, stderr=devnull, timeout=180)
+265	            return True
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/ops/silence.py:6:0
+5	import os
+6	import subprocess
+7	import tempfile
+
+--------------------------------------------------
+>> Issue: [B403:blacklist] Consider possible security implications associated with pickle module.
+   Severity: Low   Confidence: High
+   CWE: CWE-502 (https://cwe.mitre.org/data/definitions/502.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b403-import-pickle
+   Location: src/optimization/performance_optimizer.py:12:0
+11	import logging
+12	import pickle
+13	import time
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/optimization/performance_optimizer.py:27:33
+26
+27	    def __init__(self, cache_dir="/tmp/autoresolve_cache", max_size_gb=5):
+28	        self.cache_dir = Path(cache_dir)
+
+--------------------------------------------------
+>> Issue: [B301:blacklist] Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.
+   Severity: Medium   Confidence: High
+   CWE: CWE-502 (https://cwe.mitre.org/data/definitions/502.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b301-pickle
+   Location: src/optimization/performance_optimizer.py:63:23
+62	            with open(cache_file, "rb") as f:
+63	                data = pickle.load(f)
+64	                self.cache_index[key]["last_accessed"] = time.time()
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/plugins/plugin_system.py:15:0
+14	import os
+15	import subprocess
+16	import sys
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/plugins/plugin_system.py:640:28
+639	    # Initialize plugin manager
+640	    manager = PluginManager("/tmp/plugins")
+641
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/plugins/plugin_system.py:655:25
+654	        context = PluginContext(
+655	            project_path="/tmp/project",
+656	            timeline_id="timeline-001",
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/plugins/plugin_system.py:662:21
+661	            user_settings={},
+662	            temp_dir="/tmp",
+663	        )
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/proxy/workflow_manager.py:13:0
+12	import sqlite3
+13	import subprocess
+14	import threading
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/proxy/workflow_manager.py:315:21
+314
+315	            result = subprocess.run(probe_cmd, capture_output=True, text=True)
+316	            if result.returncode != 0:
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/proxy/workflow_manager.py:389:22
+388	            # Run FFmpeg with progress monitoring
+389	            process = subprocess.Popen(
+390	                cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True
+391	            )
+392
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/proxy/workflow_manager.py:407:20
+406	                        progress_callback(seconds)
+407	                    except:
+408	                        pass
+409
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/proxy/workflow_manager.py:475:21
+474
+475	            result = subprocess.run(probe_cmd, capture_output=True, text=True)
+476	            codec = "unknown"
+
+--------------------------------------------------
+>> Issue: [B324:hashlib] Use of weak MD5 hash for security. Consider usedforsecurity=False
+   Severity: High   Confidence: High
+   CWE: CWE-327 (https://cwe.mitre.org/data/definitions/327.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b324_hashlib.html
+   Location: src/proxy/workflow_manager.py:531:19
+530	        # Generate proxy ID and path
+531	        proxy_id = hashlib.md5(f"{file_path}_{datetime.now().isoformat()}".encode()).hexdigest()
+532
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/proxy/workflow_manager.py:762:35
+761	    # Initialize manager
+762	    manager = ProxyWorkflowManager("/tmp/proxy_cache")
+763
+
+--------------------------------------------------
+>> Issue: [B403:blacklist] Consider possible security implications associated with pickle module.
+   Severity: Low   Confidence: High
+   CWE: CWE-502 (https://cwe.mitre.org/data/definitions/502.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b403-import-pickle
+   Location: src/render/farm_manager.py:11:0
+10	import os
+11	import pickle
+12	import platform
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/render/farm_manager.py:14:0
+13	import socket
+14	import subprocess
+15	import threading
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/render/farm_manager.py:282:12
+281	                        logger.warning(f"Heartbeat failed: {resp.status}")
+282	            except:
+283	                pass
+284
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/render/farm_manager.py:431:12
+430	                await session.post(f"{self.master_url}/progress", json=data)
+431	            except:
+432	                pass
+433
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/render/farm_manager.py:465:8
+464	                    return min(100.0, (seconds / duration) * 100)
+465	        except:
+466	            pass
+467
+
+--------------------------------------------------
+>> Issue: [B301:blacklist] Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.
+   Severity: Medium   Confidence: High
+   CWE: CWE-502 (https://cwe.mitre.org/data/definitions/502.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b301-pickle
+   Location: src/render/farm_manager.py:546:19
+545	        if job_data:
+546	            return pickle.loads(job_data)
+547
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/resolve/davinci_api.py:536:31
+535	        # Export
+536	        resolve_api.export_xml("/tmp/timeline.fcpxml")
+537
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/routers/director.py:59:8
+58	        import json
+59	        import subprocess
+60
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/routers/director.py:72:23
+71	        ]
+72	        probe_result = subprocess.run(probe_cmd, capture_output=True, text=True)
+73	        video_info = json.loads(probe_result.stdout)
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/routers/director.py:88:25
+87	        ]
+88	        silence_result = subprocess.run(silence_cmd, capture_output=True, text=True)
+89
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/routers/director.py:119:24
+118	        ]
+119	        scenes_result = subprocess.run(scenes_cmd, capture_output=True, text=True)
+120
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b101_assert_used.html
+   Location: src/scoring/broll_quality.py:321:4
+320	    # Validate score is in valid range
+321	    assert 0.0 <= score <= 1.0, f"Score {score} out of range"
+322	    logger.info("✅ Quality scoring test passed")
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/security/backend_security.py:155:43
+154	                Path(os.getenv("UPLOAD_DIR", str(base_dir / "uploads"))).resolve(),
+155	                Path(os.getenv("TEMP_DIR", "/tmp")).resolve(),
+156	                base_dir / "tests" / "fixtures",
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'change-me'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b105_hardcoded_password_string.html
+   Location: src/services/auth_service.py:93:35
+92
+93	        if not secret or secret == "change-me":
+94	            if environment in {"prod", "production"}:
+
+--------------------------------------------------
+>> Issue: [B406:blacklist] Using xml.sax.saxutils to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.sax.saxutils with the equivalent defusedxml package, or make sure defusedxml.defuse_stdlib() is called.
+   Severity: Low   Confidence: High
+   CWE: CWE-20 (https://cwe.mitre.org/data/definitions/20.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b406-import-xml-sax
+   Location: src/services/export_service.py:8:0
+7	import os
+8	import xml.sax.saxutils as xss
+9	from abc import ABC, abstractmethod
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/services/redis_token_store.py:245:12
+244	                )
+245	            except Exception:
+246	                pass
+247	        else:
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/services/redis_token_store.py:257:12
+256	                self._redis.close()
+257	            except Exception:
+258	                pass
+259
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/services/redis_token_store.py:263:12
+262	                self._pool.disconnect()
+263	            except Exception:
+264	                pass
+265
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b101_assert_used.html
+   Location: src/tests/e2e_compliance_test.py:13:4
+12	    # Validate existence and basic schema keys
+13	    assert os.path.exists("artifacts/cuts.json"), "Missing artifacts/cuts.json"
+14	    cuts = _read_json("artifacts/cuts.json")
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b101_assert_used.html
+   Location: src/tests/e2e_compliance_test.py:15:4
+14	    cuts = _read_json("artifacts/cuts.json")
+15	    assert "keep_windows" in cuts and isinstance(cuts["keep_windows"], list)
+16	    assert "params" in cuts
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b101_assert_used.html
+   Location: src/tests/e2e_compliance_test.py:16:4
+15	    assert "keep_windows" in cuts and isinstance(cuts["keep_windows"], list)
+16	    assert "params" in cuts
+17
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b101_assert_used.html
+   Location: src/tests/e2e_compliance_test.py:18:4
+17
+18	    assert os.path.exists("artifacts/transcript.json"), "Missing artifacts/transcript.json"
+19	    tr = _read_json("artifacts/transcript.json")
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b101_assert_used.html
+   Location: src/tests/e2e_compliance_test.py:20:4
+19	    tr = _read_json("artifacts/transcript.json")
+20	    assert "language" in tr and "segments" in tr and "meta" in tr
+21
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b101_assert_used.html
+   Location: src/tests/memory_budget_test.py:9:8
+8	    if changes:
+9	        assert changes[0][0] in ("fps", "window", "crop")
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b101_assert_used.html
+   Location: src/tests/perf_sla_test.py:4:4
+3	    # Ensures test suite runs without mocks; actual thresholds enforced by job
+4	    assert True
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/thumbnails/smart_generator.py:663:30
+662	        self.ai_selector = None  # Lazy load
+663	        self.cache_dir = Path("/tmp/thumbnail_cache")
+664	        self.cache_dir.mkdir(exist_ok=True)
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/thumbnails/smart_generator.py:849:46
+848	    thumbnails = generator.generate_thumbnails(
+849	        "/Users/hawzhin/Videos/test_30s.mp4", "/tmp/thumbnails", count=3, config=config
+850	    )
+851
+852	    print(f"✅ Generated {len(thumbnails)} thumbnails")
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/thumbnails/smart_generator.py:855:75
+854	    # Generate contact sheet
+855	    generator.generate_contact_sheet("/Users/hawzhin/Videos/test_30s.mp4", "/tmp/contact_sheet.jpg")
+856
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/ui/keyboard_shortcuts.py:705:30
+704	    # Initialize manager
+705	    manager = ShortcutManager("/tmp/shortcuts")
+706
+
+--------------------------------------------------
+>> Issue: [B108:hardcoded_tmp_directory] Probable insecure usage of temp file/directory.
+   Severity: Medium   Confidence: Medium
+   CWE: CWE-377 (https://cwe.mitre.org/data/definitions/377.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b108_hardcoded_tmp_directory.html
+   Location: src/ui/keyboard_shortcuts.py:726:39
+725	    # Export profile
+726	    manager.export_profile(profile_id, "/tmp/shortcuts.txt")
+727	    print("✅ Keyboard shortcuts system ready")
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:140:23
+139	        for i in range(num_queries):
+140	            template = random.choice(self.query_templates)
+141
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:146:74
+145	                if f"{{{placeholder}}}" in query_text:
+146	                    query_text = query_text.replace(f"{{{placeholder}}}", random.choice(options))
+147
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:149:28
+148	            # Select 1-3 videos that match this query
+149	            num_positives = random.randint(1, min(3, len(video_list)))
+150	            selected_videos = random.sample(video_list, num_positives)
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:155:31
+154	                # Generate realistic time segments
+155	                num_segments = random.randint(1, 3)
+156	                for _ in range(num_segments):
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:158:35
+157	                    # Segment should be 5-30 seconds
+158	                    seg_duration = random.uniform(5.0, min(30.0, duration * 0.2))
+159	                    t0 = random.uniform(0, max(0, duration - seg_duration))
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:159:25
+158	                    seg_duration = random.uniform(5.0, min(30.0, duration * 0.2))
+159	                    t0 = random.uniform(0, max(0, duration - seg_duration))
+160	                    t1 = min(t0 + seg_duration, duration)
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:167:48
+166	                            "t1": round(t1, 1),
+167	                            "confidence": round(random.uniform(0.7, 1.0), 2),
+168	                        }
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:176:34
+175	                    "query_id": f"q_{i:03d}",
+176	                    "difficulty": random.choice(["easy", "medium", "hard"]),
+177	                }
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:203:32
+202	                # High energy videos have more incidents
+203	                num_incidents = random.randint(3, 6)
+204	                for _ in range(num_incidents):
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:205:25
+204	                for _ in range(num_incidents):
+205	                    t0 = random.uniform(duration * 0.1, duration * 0.7)
+206	                    t1 = min(t0 + random.uniform(5, 20), duration * 0.75)
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:206:34
+205	                    t0 = random.uniform(duration * 0.1, duration * 0.7)
+206	                    t1 = min(t0 + random.uniform(5, 20), duration * 0.75)
+207	                    annotations["incidents"].append(
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:212:47
+211	                            "video": video_name,
+212	                            "intensity": round(random.uniform(0.6, 1.0), 2),
+213	                        }
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:217:39
+216	                # Climax around 70-80% of video
+217	                climax_t0 = duration * random.uniform(0.65, 0.75)
+218	                climax_t1 = min(climax_t0 + random.uniform(10, 30), duration * 0.85)
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:218:44
+217	                climax_t0 = duration * random.uniform(0.65, 0.75)
+218	                climax_t1 = min(climax_t0 + random.uniform(10, 30), duration * 0.85)
+219	                annotations["climax"].append(
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:224:43
+223	                        "video": video_name,
+224	                        "intensity": round(random.uniform(0.8, 1.0), 2),
+225	                    }
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:229:36
+228	                # Resolution at the end
+229	                res_t0 = duration * random.uniform(0.85, 0.92)
+230	                res_t1 = min(res_t0 + random.uniform(10, 20), duration)
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:230:38
+229	                res_t0 = duration * random.uniform(0.85, 0.92)
+230	                res_t1 = min(res_t0 + random.uniform(10, 20), duration)
+231	                annotations["resolution"].append(
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:236:26
+235	            # Generate emotion tension peaks
+236	            num_tension = random.randint(2, 5)
+237	            for _ in range(num_tension):
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:238:21
+237	            for _ in range(num_tension):
+238	                t0 = random.uniform(0, duration * 0.9)
+239	                t1 = min(t0 + random.uniform(3, 15), duration)
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:239:30
+238	                t0 = random.uniform(0, duration * 0.9)
+239	                t1 = min(t0 + random.uniform(3, 15), duration)
+240	                annotations["tension"].append(
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:245:39
+244	                        "video": video_name,
+245	                        "level": round(random.uniform(0.5, 1.0), 2),
+246	                    }
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:250:23
+249	            # Generate rhythm/pace changes
+250	            num_pace = random.randint(4, 8)
+251	            for _ in range(num_pace):
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:252:20
+251	            for _ in range(num_pace):
+252	                t = random.uniform(0, duration)
+253	                annotations["pace"].append(
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:257:34
+256	                        "video": video_name,
+257	                        "change": random.choice(["accelerate", "decelerate", "cut"]),
+258	                    }
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:262:32
+261	            # Generate shot boundaries
+262	            avg_shot_duration = random.uniform(3, 8)
+263	            num_shots = int(duration / avg_shot_duration)
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:266:29
+265	            for _ in range(num_shots):
+266	                current_t += random.uniform(avg_shot_duration * 0.5, avg_shot_duration * 1.5)
+267	                if current_t < duration:
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:272:36
+271	                            "video": video_name,
+272	                            "type": random.choice(["cut", "dissolve", "fade"]),
+273	                        }
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:277:27
+276	            # Generate emphasis moments
+277	            num_emphasis = random.randint(2, 4)
+278	            for _ in range(num_emphasis):
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:279:21
+278	            for _ in range(num_emphasis):
+279	                t0 = random.uniform(0, duration * 0.9)
+280	                t1 = min(t0 + random.uniform(2, 10), duration)
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:280:30
+279	                t0 = random.uniform(0, duration * 0.9)
+280	                t1 = min(t0 + random.uniform(2, 10), duration)
+281	                annotations["emphasis"].append(
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:286:42
+285	                        "video": video_name,
+286	                        "strength": round(random.uniform(0.6, 1.0), 2),
+287	                    }
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:372:46
+371	                            "tags": [category, scene, f"variant{variant}"],
+372	                            "duration": round(random.uniform(10, 60), 1),
+373	                            "resolution": random.choice(["1920x1080", "3840x2160"]),
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:373:42
+372	                            "duration": round(random.uniform(10, 60), 1),
+373	                            "resolution": random.choice(["1920x1080", "3840x2160"]),
+374	                            "fps": random.choice([24, 25, 30, 60]),
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/dataset_generator.py:374:35
+373	                            "resolution": random.choice(["1920x1080", "3840x2160"]),
+374	                            "fps": random.choice([24, 25, 30, 60]),
+375	                        }
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/utils/memory.py:59:8
+58	                pass
+59	        except Exception:
+60	            pass
+61
+
+--------------------------------------------------
+>> Issue: [B110:try_except_pass] Try, Except, Pass detected.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b110_try_except_pass.html
+   Location: src/utils/memory.py:162:4
+161	            f.write(json.dumps(rec) + "\n")
+162	    except Exception:
+163	        pass
+164
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: src/utils/memory.py:202:4
+201	    """
+202	    import subprocess
+203	    import tempfile
+
+--------------------------------------------------
+>> Issue: [B607:start_process_with_partial_path] Starting a process with a partial executable path
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b607_start_process_with_partial_path.html
+   Location: src/utils/memory.py:213:4
+212	    # Generate test video with ffmpeg
+213	    subprocess.run(
+214	        [
+215	            "ffmpeg",
+216	            "-f",
+217	            "lavfi",
+218	            "-i",
+219	            f"testsrc=duration={test_duration}:size=640x480:rate=30",
+220	            "-f",
+221	            "lavfi",
+222	            "-i",
+223	            f"sine=frequency=440:duration={test_duration}",
+224	            "-pix_fmt",
+225	            "yuv420p",
+226	            "-c:v",
+227	            "libx264",
+228	            "-preset",
+229	            "ultrafast",
+230	            "-c:a",
+231	            "aac",
+232	            "-y",
+233	            test_video.name,
+234	        ],
+235	        capture_output=True,
+236	        check=False,
+237	    )
+238
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: src/utils/memory.py:213:4
+212	    # Generate test video with ffmpeg
+213	    subprocess.run(
+214	        [
+215	            "ffmpeg",
+216	            "-f",
+217	            "lavfi",
+218	            "-i",
+219	            f"testsrc=duration={test_duration}:size=640x480:rate=30",
+220	            "-f",
+221	            "lavfi",
+222	            "-i",
+223	            f"sine=frequency=440:duration={test_duration}",
+224	            "-pix_fmt",
+225	            "yuv420p",
+226	            "-c:v",
+227	            "libx264",
+228	            "-preset",
+229	            "ultrafast",
+230	            "-c:a",
+231	            "aac",
+232	            "-y",
+233	            test_video.name,
+234	        ],
+235	        capture_output=True,
+236	        check=False,
+237	    )
+238
+
+--------------------------------------------------
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/blacklists/blacklist_calls.html#b311-random
+   Location: src/utils/retry.py:114:47
+113	                    if jitter:
+114	                        delay = delay * (0.5 + random.random() * 0.5)
+115
+
+--------------------------------------------------
+>> Issue: [B324:hashlib] Use of weak MD5 hash for security. Consider usedforsecurity=False
+   Severity: High   Confidence: High
+   CWE: CWE-327 (https://cwe.mitre.org/data/definitions/327.html)
+   More Info: https://bandit.readthedocs.io/en/1.7.6/plugins/b324_hashlib.html
+   Location: src/utils/telemetry.py:43:26
+42	        self.output_path.parent.mkdir(parents=True, exist_ok=True)
+43	        self.session_id = hashlib.md5(f"{time.time()}".encode()).hexdigest()[:8]
+44	        self.start_time = time.time()
+
+--------------------------------------------------
+
+Code scanned:
+	Total lines of code: 31405
+	Total lines skipped (#nosec): 0
+	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
+
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 121
+		Medium: 29
+		High: 2
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 24
+		High: 128
+Files skipped (0):

@@ -1,6 +1,6 @@
 """Comprehensive tests for ops/silence.py - expanded edge cases"""
 
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import numpy as np
 import pytest
@@ -19,16 +19,23 @@ class TestSilenceRemoverInitialization:
         assert hasattr(remover, "rms_thresh_db")
 
     def test_initialization_custom_threshold(self):
-        """Test initialization with custom threshold"""
-        remover = SilenceRemover(rms_thresh_db=-30.0)
-
-        assert remover.rms_thresh_db == -30.0
+        """Test initialization with custom threshold via config"""
+        with patch("src.ops.silence.CFG") as mock_cfg:
+            mock_cfg.get.return_value = "-30"
+            remover = SilenceRemover()
+            assert remover.rms_thresh_db == -30.0
 
     def test_initialization_custom_min_silence(self):
-        """Test initialization with custom min silence"""
-        remover = SilenceRemover(min_silence_s=0.5)
-
-        assert remover.min_silence_s == 0.5
+        """Test initialization with custom min silence via config"""
+        with patch("src.ops.silence.CFG") as mock_cfg:
+            mock_cfg.get.side_effect = lambda section, key, fallback: {
+                ("silence", "min_silence_s"): "0.5",
+                ("silence", "rms_thresh_db"): "-34",
+                ("silence", "min_keep_s"): "0.40",
+                ("silence", "pad_s"): "0.05",
+            }.get((section, key), fallback)
+            remover = SilenceRemover()
+            assert remover.min_silence_s == 0.5
 
 
 class TestSilenceRemoverSync:
@@ -45,34 +52,35 @@ class TestSilenceRemoverSync:
         """Test sync wrapper for remove_silence"""
         remover = SilenceRemover()
 
-        with patch.object(remover, "remove_silence_async") as mock_async:
-            mock_async.return_value = ({"keep_windows": []}, {})
+        with patch.object(remover, "remove_silence_async", new_callable=AsyncMock) as mock_async:
+            mock_async.return_value = {"keep_windows": []}
 
             with patch("asyncio.get_running_loop", side_effect=RuntimeError("No event loop")):
-                result, metrics = remover.remove_silence(mock_audio_file)
+                result = remover.remove_silence(mock_audio_file)
 
                 assert isinstance(result, dict)
-                assert isinstance(metrics, dict)
 
     def test_remove_silence_in_async_context(self, mock_audio_file):
         """Test remove_silence in async context uses thread pool"""
         remover = SilenceRemover()
 
-        with patch.object(remover, "remove_silence_async") as mock_async:
-            mock_async.return_value = ({"keep_windows": []}, {})
+        with patch.object(remover, "remove_silence_async", new_callable=AsyncMock) as mock_async:
+            mock_async.return_value = {"keep_windows": []}
 
             with patch("asyncio.get_running_loop") as mock_loop:
-                mock_loop.return_value = Mock()  # Simulate async context
+                mock_loop_obj = Mock()
+                mock_loop.return_value = mock_loop_obj
 
                 with patch("concurrent.futures.ThreadPoolExecutor") as mock_pool:
                     mock_executor = Mock()
                     mock_future = Mock()
-                    mock_future.result.return_value = ({"keep_windows": []}, {})
+                    mock_future.result.return_value = {"keep_windows": []}
                     mock_executor.submit.return_value = mock_future
-                    mock_executor.__enter__.return_value = mock_executor
+                    mock_executor.__enter__ = Mock(return_value=mock_executor)
+                    mock_executor.__exit__ = Mock(return_value=None)
                     mock_pool.return_value = mock_executor
 
-                    result, metrics = remover.remove_silence(mock_audio_file)
+                    result = remover.remove_silence(mock_audio_file)
 
                     assert isinstance(result, dict)
                     mock_pool.assert_called()
@@ -93,99 +101,109 @@ class TestSilenceRemoverAsync:
         """Test basic async silence removal"""
         remover = SilenceRemover()
 
-        with patch("src.ops.silence.extract_audio") as mock_extract:
-            mock_extract.return_value = {"success": True, "path": mock_audio_file}
+        with patch("asyncio.create_subprocess_exec") as mock_subprocess:
+            mock_process = AsyncMock()
+            mock_process.returncode = 0
+            mock_process.communicate = AsyncMock(return_value=(b"", b""))
+            mock_subprocess.return_value = mock_process
 
-            with patch("librosa.load") as mock_load:
-                # Mock audio data
+            with patch("src.ops.silence._read_wav_mono_float32") as mock_read:
                 mock_audio = np.random.randn(48000).astype(np.float32) * 0.1
                 mock_sr = 48000
-                mock_load.return_value = (mock_audio, mock_sr)
+                mock_read.return_value = (mock_sr, mock_audio)
 
-                result, metrics = await remover.remove_silence_async(mock_audio_file)
+                result = await remover.remove_silence_async(mock_audio_file)
 
                 assert isinstance(result, dict)
-                assert isinstance(metrics, dict)
+                assert "keep_windows" in result
 
     @pytest.mark.asyncio
     async def test_remove_silence_async_no_silence(self, mock_audio_file):
         """Test async removal with no silence detected"""
         remover = SilenceRemover()
 
-        with patch("src.ops.silence.extract_audio") as mock_extract:
-            mock_extract.return_value = {"success": True, "path": mock_audio_file}
+        with patch("asyncio.create_subprocess_exec") as mock_subprocess:
+            mock_process = AsyncMock()
+            mock_process.returncode = 0
+            mock_process.communicate = AsyncMock(return_value=(b"", b""))
+            mock_subprocess.return_value = mock_process
 
-            with patch("librosa.load") as mock_load:
-                # High-energy audio (no silence)
+            with patch("src.ops.silence._read_wav_mono_float32") as mock_read:
                 mock_audio = np.random.randn(48000).astype(np.float32) * 0.8
-                mock_load.return_value = (mock_audio, 48000)
+                mock_read.return_value = (48000, mock_audio)
 
-                result, metrics = await remover.remove_silence_async(mock_audio_file)
+                result = await remover.remove_silence_async(mock_audio_file)
 
                 assert isinstance(result, dict)
-                # Should keep all audio if no silence detected
-                assert "keep_windows" in result or "error" in result
+                assert "keep_windows" in result
 
     @pytest.mark.asyncio
     async def test_remove_silence_async_all_silence(self, mock_audio_file):
         """Test async removal with all silence"""
         remover = SilenceRemover()
 
-        with patch("src.ops.silence.extract_audio") as mock_extract:
-            mock_extract.return_value = {"success": True, "path": mock_audio_file}
+        with patch("asyncio.create_subprocess_exec") as mock_subprocess:
+            mock_process = AsyncMock()
+            mock_process.returncode = 0
+            mock_process.communicate = AsyncMock(return_value=(b"", b""))
+            mock_subprocess.return_value = mock_process
 
-            with patch("librosa.load") as mock_load:
-                # Very low energy audio (all silence)
+            with patch("src.ops.silence._read_wav_mono_float32") as mock_read:
                 mock_audio = np.random.randn(48000).astype(np.float32) * 0.001
-                mock_load.return_value = (mock_audio, 48000)
+                mock_read.return_value = (48000, mock_audio)
 
-                result, metrics = await remover.remove_silence_async(mock_audio_file)
+                result = await remover.remove_silence_async(mock_audio_file)
 
                 assert isinstance(result, dict)
-                # Should handle gracefully
-                assert "keep_windows" in result or "error" in result
+                assert "keep_windows" in result
 
     @pytest.mark.asyncio
     async def test_remove_silence_async_audio_extraction_error(self, mock_audio_file):
         """Test async removal when audio extraction fails"""
         remover = SilenceRemover()
 
-        with patch("src.ops.silence.extract_audio") as mock_extract:
-            mock_extract.return_value = {"success": False, "error": "FFmpeg error"}
+        with patch("asyncio.create_subprocess_exec") as mock_subprocess:
+            mock_process = AsyncMock()
+            mock_process.returncode = 1
+            mock_process.communicate = AsyncMock(return_value=(b"", b"Error"))
+            mock_subprocess.return_value = mock_process
 
-            result, metrics = await remover.remove_silence_async(mock_audio_file)
-
-            assert isinstance(result, dict)
-            assert "error" in result or not result.get("success", True)
+            with pytest.raises(RuntimeError, match="Audio extraction failed"):
+                await remover.remove_silence_async(mock_audio_file)
 
     @pytest.mark.asyncio
     async def test_remove_silence_async_file_not_found(self):
         """Test async removal with nonexistent file"""
         remover = SilenceRemover()
 
-        result, metrics = await remover.remove_silence_async("nonexistent.wav")
+        with patch("asyncio.create_subprocess_exec") as mock_subprocess:
+            mock_process = AsyncMock()
+            mock_process.returncode = 1
+            mock_process.communicate = AsyncMock(return_value=(b"", b"File not found"))
+            mock_subprocess.return_value = mock_process
 
-        assert isinstance(result, dict)
-        assert "error" in result or not result.get("success", True)
+            with pytest.raises(RuntimeError, match="Audio extraction failed"):
+                await remover.remove_silence_async("nonexistent.wav")
 
     @pytest.mark.asyncio
     async def test_remove_silence_async_empty_audio(self, mock_audio_file):
         """Test async removal with empty audio"""
         remover = SilenceRemover()
 
-        with patch("src.ops.silence.extract_audio") as mock_extract:
-            mock_extract.return_value = {"success": True, "path": mock_audio_file}
+        with patch("asyncio.create_subprocess_exec") as mock_subprocess:
+            mock_process = AsyncMock()
+            mock_process.returncode = 0
+            mock_process.communicate = AsyncMock(return_value=(b"", b""))
+            mock_subprocess.return_value = mock_process
 
-            with patch("librosa.load") as mock_load:
-                # Empty audio
+            with patch("src.ops.silence._read_wav_mono_float32") as mock_read:
                 mock_audio = np.array([])
-                mock_load.return_value = (mock_audio, 48000)
+                mock_read.return_value = (48000, mock_audio)
 
-                result, metrics = await remover.remove_silence_async(mock_audio_file)
+                result = await remover.remove_silence_async(mock_audio_file)
 
                 assert isinstance(result, dict)
-                # Should handle gracefully
-                assert "keep_windows" in result or "error" in result
+                assert "keep_windows" in result
 
 
 class TestSilenceRemoverEdgeCases:
@@ -197,8 +215,8 @@ class TestSilenceRemoverEdgeCases:
         audio_file = tmp_path / "test.wav"
         audio_file.write_bytes(b"fake audio")
 
-        with patch.object(remover, "remove_silence_async") as mock_async:
-            mock_async.return_value = ({"keep_windows": []}, {})
+        with patch.object(remover, "remove_silence_async", new_callable=AsyncMock) as mock_async:
+            mock_async.return_value = {"keep_windows": []}
 
             with patch("asyncio.get_running_loop", side_effect=RuntimeError("No event loop")):
                 with pytest.warns(DeprecationWarning):
@@ -210,18 +228,20 @@ class TestSilenceRemoverEdgeCases:
         audio_file = tmp_path / "test.wav"
         audio_file.write_bytes(b"fake audio")
 
-        with patch.object(remover, "remove_silence_async") as mock_async:
-            mock_async.return_value = ({"keep_windows": []}, {})
+        with patch.object(remover, "remove_silence_async", new_callable=AsyncMock) as mock_async:
+            mock_async.return_value = {"keep_windows": []}
 
             with patch("asyncio.get_running_loop") as mock_loop:
-                mock_loop.return_value = Mock()
+                mock_loop_obj = Mock()
+                mock_loop.return_value = mock_loop_obj
 
                 with patch("concurrent.futures.ThreadPoolExecutor") as mock_pool:
                     mock_executor = Mock()
                     mock_future = Mock()
                     mock_future.result.side_effect = TimeoutError("Timeout")
                     mock_executor.submit.return_value = mock_future
-                    mock_executor.__enter__.return_value = mock_executor
+                    mock_executor.__enter__ = Mock(return_value=mock_executor)
+                    mock_executor.__exit__ = Mock(return_value=None)
                     mock_pool.return_value = mock_executor
 
                     with pytest.raises(TimeoutError):

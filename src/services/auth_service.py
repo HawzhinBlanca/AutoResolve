@@ -15,12 +15,10 @@ import bcrypt
 import jwt
 from fastapi import HTTPException
 
-from src.config.constants import (
-    AUTH_MIN_PASSWORD_LENGTH,
-    JWT_ACCESS_TOKEN_TTL_SECONDS,
-    JWT_ALGORITHM,
-    JWT_REFRESH_TOKEN_TTL_SECONDS,
-)
+from src.backend.constants import JWT_ACCESS_TOKEN_TTL as JWT_ACCESS_TOKEN_TTL_SECONDS
+from src.backend.constants import JWT_ALGORITHM
+from src.backend.constants import JWT_REFRESH_TOKEN_TTL as JWT_REFRESH_TOKEN_TTL_SECONDS
+from src.backend.constants import MIN_PASSWORD_LENGTH as AUTH_MIN_PASSWORD_LENGTH
 
 logger = logging.getLogger(__name__)
 

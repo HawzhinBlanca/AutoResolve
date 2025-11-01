@@ -266,10 +266,30 @@ class ResolveWorkflow:
 
             # Wait for render to complete
             while project.IsRenderingInProgress():
-                pass
+                time.sleep(1)  # Avoid busy-waiting
 
             logger.info("Rendering complete")
-            return "artifacts/export_*.mov"
+
+            # Get the actual output path from the last render job
+            render_jobs = project.GetRenderJobs()
+            if not render_jobs:
+                logger.error("No render jobs found after rendering.")
+                return None
+
+            # Assuming the last job is the one we just started
+            last_job_id = list(render_jobs.keys())[-1]
+            last_job = render_jobs[last_job_id]
+
+            if last_job.get("JobStatus") == "Complete":
+                output_filename = last_job.get("OutputFilename")
+                target_dir = last_job.get("TargetDir")
+                if output_filename and target_dir:
+                    output_path = os.path.join(target_dir, output_filename)
+                    logger.info(f"Successfully rendered to: {output_path}")
+                    return output_path
+
+            logger.error("Rendering did not complete successfully or output path not found.")
+            return None
 
         except Exception as e:
             logger.error(f"Export failed: {e}")

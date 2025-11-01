@@ -11,7 +11,7 @@ from typing import Dict, Optional
 
 from fastapi import HTTPException, Request
 
-from src.config.constants import (
+from src.backend.constants import (
     RATE_LIMIT_BUCKET_CLEANUP_MINUTES,
     RATE_LIMIT_DOWNLOAD_PER_MINUTE,
     RATE_LIMIT_LOGIN_PER_MINUTE,

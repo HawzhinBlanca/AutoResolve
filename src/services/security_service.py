@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException
 
-from src.config.constants import (
+from src.backend.constants import (
     MAX_FIELD_SIZE_BYTES,
     MAX_REQUEST_SIZE_BYTES,
     SECURITY_COMMAND_INJECTION_PATTERNS,

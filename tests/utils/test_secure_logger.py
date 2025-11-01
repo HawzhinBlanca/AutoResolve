@@ -208,7 +208,7 @@ class TestStructuredLogger:
             logger.critical("Test critical")
             mock_critical.assert_called_once()
 
-    @patch("utils.secure_logger.datetime")
+    @patch("src.utils.secure_logger.datetime")
     def test_audit_logging(self, mock_datetime):
         """Test audit logging"""
         mock_datetime.now.return_value.isoformat.return_value = "2025-01-01T00:00:00"

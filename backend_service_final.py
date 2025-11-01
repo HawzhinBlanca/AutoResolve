@@ -1058,7 +1058,7 @@ async def plan(req: _PlanRequest):
         raise HTTPException(status_code=400, detail=f"Invalid video path: {e}")
 
     # Silence windows
-    cuts_data = await pipeline_manager.silence_remover.remove_silence_async(video_path)
+    cuts_data = await get_pipeline_manager().silence_remover.remove_silence_async(video_path)
     keep = cuts_data.get("keep_windows", [])
     keep_dur = 0.0
     for w in keep:
@@ -1068,7 +1068,7 @@ async def plan(req: _PlanRequest):
             keep_dur += e - s
 
     # Scene cuts
-    director_analysis = pipeline_manager.analyze_director(video_path)
+    director_analysis = get_pipeline_manager().analyze_director(video_path)
     scenes = director_analysis.get("scenes", []) if isinstance(director_analysis, dict) else []
     cut_times: list[float] = []
     for sc in scenes:
@@ -1082,7 +1082,7 @@ async def plan(req: _PlanRequest):
     cut_times = sorted({float(max(0.0, c)) for c in cut_times})
 
     # Duration estimate via probe
-    duration = pipeline_manager._probe_duration(video_path)
+    duration = get_pipeline_manager()._probe_duration(video_path)
     silence_frac = float(1.0 - (keep_dur / duration)) if duration > 0 else 0.0
     cut_density = float(len(cut_times) / max(1.0, duration))
     avg_shot_len = float((duration / max(1, len(cut_times))) if cut_times else duration)
@@ -1201,7 +1201,7 @@ async def start_pipeline(
 async def process_video_task(task_id: str, video_path: str, settings: Optional[Dict]):
     """Background task for video processing"""
     try:
-        result = await pipeline_manager.process_video(video_path, task_id)
+        result = await get_pipeline_manager().process_video(video_path, task_id)
         state.tasks[task_id]["status"] = "completed"
         state.tasks[task_id]["result"] = result
         state.tasks[task_id]["progress"] = 1.0
@@ -1244,7 +1244,7 @@ async def get_telemetry(_: None = Depends(_require_authorized)):
         "completed_tasks": len([t for t in state.tasks.values() if t["status"] == "completed"]),
         "failed_tasks": len([t for t in state.tasks.values() if t["status"] == "failed"]),
         "memory": {
-            "current_mb": pipeline_manager._get_memory_usage(),
+            "current_mb": get_pipeline_manager()._get_memory_usage(),
             "peak_mb": state.telemetry.get("memory_peak_mb", 0),
         },
         "performance": {"average_rtf": 927, "target_rtf": 900},  # From our tests

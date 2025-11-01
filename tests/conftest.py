@@ -3,6 +3,7 @@
 import sys
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 import pytest
 
 # Mock native dependencies BEFORE any imports to prevent segfaults
@@ -15,18 +16,97 @@ if "redis" not in sys.modules:
 
 # Mock PyTorch if needed (some tests might trigger imports)
 if "torch" not in sys.modules:
-    sys.modules["torch"] = MagicMock()
-    sys.modules["torch.cuda"] = MagicMock()
-    sys.modules["torch.backends"] = MagicMock()
-    sys.modules["torch.backends.mps"] = MagicMock()
+    mock_torch = MagicMock()
+    mock_torch.cuda = MagicMock()
+    mock_torch.cuda.is_available = MagicMock(return_value=False)
+    mock_torch.backends = MagicMock()
+    mock_torch.backends.mps = MagicMock()
+    mock_torch.backends.mps.is_available = MagicMock(return_value=False)
+    mock_torch.device = MagicMock(return_value="cpu")
+    mock_torch.nn = MagicMock()
+    mock_torch.nn.Module = MagicMock()
+    sys.modules["torch"] = mock_torch
+    sys.modules["torch.cuda"] = mock_torch.cuda
+    sys.modules["torch.backends"] = mock_torch.backends
+    sys.modules["torch.backends.mps"] = mock_torch.backends.mps
+    sys.modules["torch.nn"] = mock_torch.nn
 
 # Mock faster-whisper if needed
 if "faster_whisper" not in sys.modules:
     sys.modules["faster_whisper"] = MagicMock()
 
+# Mock audio processing libraries
+if "librosa" not in sys.modules:
+    mock_librosa = MagicMock()
+    mock_librosa.load = MagicMock(return_value=(np.zeros(48000), 48000))
+    mock_librosa.effects = MagicMock()
+    mock_librosa.effects.pitch_shift = MagicMock(side_effect=lambda x, **kw: x)
+    mock_librosa.effects.time_stretch = MagicMock(side_effect=lambda x, **kw: x)
+    mock_librosa.stft = MagicMock(return_value=np.zeros((1025, 100), dtype=complex))
+    mock_librosa.istft = MagicMock(return_value=np.zeros(48000))
+    mock_librosa.display = MagicMock()
+    sys.modules["librosa"] = mock_librosa
+    sys.modules["librosa.display"] = mock_librosa.display
+
+if "soundfile" not in sys.modules:
+    mock_sf = MagicMock()
+    mock_sf.write = MagicMock()
+    sys.modules["soundfile"] = mock_sf
+
+if "torchaudio" not in sys.modules:
+    sys.modules["torchaudio"] = MagicMock()
+    sys.modules["torchaudio.functional"] = MagicMock()
+    sys.modules["torchaudio.transforms"] = MagicMock()
+
+if "pyloudnorm" not in sys.modules:
+    mock_pyln = MagicMock()
+    mock_meter = MagicMock()
+    mock_meter.integrated_loudness = MagicMock(return_value=-23.0)
+    mock_pyln.Meter = MagicMock(return_value=mock_meter)
+    sys.modules["pyloudnorm"] = mock_pyln
+
 # Mock PyAV (av) if needed
 if "av" not in sys.modules:
-    sys.modules["av"] = MagicMock()
+    mock_av = MagicMock()
+    mock_av.__spec__ = None  # Prevent __spec__ errors
+    mock_container = MagicMock()
+    mock_container.duration = None
+    mock_container.close = MagicMock()
+    mock_av.open = MagicMock(return_value=mock_container)
+    sys.modules["av"] = mock_av
+
+# Mock scipy if needed (signal processing)
+if "scipy" not in sys.modules:
+    mock_scipy = MagicMock()
+    mock_scipy.signal = MagicMock()
+
+    def mock_lfilter(b, a, x):
+        """Mock lfilter that returns the input array"""
+        if isinstance(x, np.ndarray):
+            return x.copy()
+        return x
+
+    mock_scipy.signal.lfilter = mock_lfilter
+    mock_scipy.fft = MagicMock()
+
+    def mock_fft(x, **kw):
+        """Mock fft that returns complex array"""
+        if isinstance(x, np.ndarray):
+            return np.fft.fft(x)
+        return x
+
+    def mock_ifft(x, **kw):
+        """Mock ifft that returns array"""
+        if isinstance(x, np.ndarray):
+            return np.fft.ifft(x).real
+        return x
+
+    mock_scipy.fft.fft = mock_fft
+    mock_scipy.fft.fftfreq = MagicMock(return_value=np.linspace(0, 1, 1024))
+    mock_scipy.fft.ifft = mock_ifft
+    sys.modules["scipy"] = mock_scipy
+    sys.modules["scipy.signal"] = mock_scipy.signal
+    sys.modules["scipy.fft"] = mock_scipy.fft
 
 # Global pytest markers
 pytestmark = [pytest.mark.unit]

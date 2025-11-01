@@ -6,6 +6,7 @@ NOTE: Mocks Redis to avoid native dependency segfaults.
 """
 
 import sys
+from datetime import datetime, timedelta
 from unittest.mock import MagicMock, Mock, patch
 
 import jwt

@@ -1,0 +1,152 @@
+************* Module /Users/hawzhin/Hawedit/pyproject.toml
+pyproject.toml:1:0: E0015: Unrecognized option found: max-complexity (unrecognized-option)
+************* Module routers.export
+src/routers/export.py:1:0: W0611: Unused import os (unused-import)
+src/routers/export.py:3:0: W0611: Unused Any imported from typing (unused-import)
+src/routers/export.py:3:0: W0611: Unused Dict imported from typing (unused-import)
+src/routers/export.py:5:0: W0611: Unused HTTPException imported from fastapi (unused-import)
+************* Module ui.keyboard_shortcuts
+src/ui/keyboard_shortcuts.py:9:0: W0611: Unused import os (unused-import)
+src/ui/keyboard_shortcuts.py:12:0: W0611: Unused asdict imported from dataclasses (unused-import)
+src/ui/keyboard_shortcuts.py:15:0: W0611: Unused Any imported from typing (unused-import)
+************* Module collaboration.editor_sync
+src/collaboration/editor_sync.py:8:0: W0611: Unused import difflib (unused-import)
+src/collaboration/editor_sync.py:9:0: W0611: Unused import hashlib (unused-import)
+src/collaboration/editor_sync.py:19:0: W0611: Unused Path imported from pathlib (unused-import)
+************* Module core.one_click_video
+src/core/one_click_video.py:12:0: W0611: Unused Tuple imported from typing (unused-import)
+************* Module proxy.workflow_manager
+src/proxy/workflow_manager.py:11:0: W0611: Unused import shutil (unused-import)
+src/proxy/workflow_manager.py:20:0: W0611: Unused Tuple imported from typing (unused-import)
+src/proxy/workflow_manager.py:23:0: W0611: Unused numpy imported as np (unused-import)
+************* Module resolve.davinci_api
+src/resolve/davinci_api.py:7:0: W0611: Unused import json (unused-import)
+src/resolve/davinci_api.py:11:0: W0611: Unused import time (unused-import)
+src/resolve/davinci_api.py:14:0: W0611: Unused Path imported from pathlib (unused-import)
+************* Module security.backend_security
+src/security/backend_security.py:18:0: W0611: Unused import hashlib (unused-import)
+src/security/backend_security.py:26:0: W0611: Unused import magic (unused-import)
+************* Module plugins.plugin_system
+src/plugins/plugin_system.py:8:0: W0611: Unused import hashlib (unused-import)
+src/plugins/plugin_system.py:14:0: W0611: Unused import os (unused-import)
+src/plugins/plugin_system.py:15:0: W0611: Unused import subprocess (unused-import)
+src/plugins/plugin_system.py:16:0: W0611: Unused import sys (unused-import)
+src/plugins/plugin_system.py:17:0: W0611: Unused import threading (unused-import)
+src/plugins/plugin_system.py:20:0: W0611: Unused datetime imported from datetime (unused-import)
+src/plugins/plugin_system.py:23:0: W0611: Unused Callable imported from typing (unused-import)
+src/plugins/plugin_system.py:23:0: W0611: Unused Union imported from typing (unused-import)
+************* Module color.lut_manager
+src/color/lut_manager.py:7:0: W0611: Unused import hashlib (unused-import)
+src/color/lut_manager.py:8:0: W0611: Unused import json (unused-import)
+src/color/lut_manager.py:10:0: W0611: Unused import re (unused-import)
+src/color/lut_manager.py:11:0: W0611: Unused import struct (unused-import)
+src/color/lut_manager.py:15:0: W0611: Unused Any imported from typing (unused-import)
+src/color/lut_manager.py:15:0: W0611: Unused Union imported from typing (unused-import)
+************* Module color.smart_color_grading
+src/color/smart_color_grading.py:23:0: W0611: Unused field imported from dataclasses (unused-import)
+src/color/smart_color_grading.py:26:0: W0611: Unused Any imported from typing (unused-import)
+************* Module color.color_grading
+src/color/color_grading.py:7:0: W0611: Unused import colorsys (unused-import)
+src/color/color_grading.py:8:0: W0611: Unused import json (unused-import)
+src/color/color_grading.py:13:0: W0611: Unused Any imported from typing (unused-import)
+src/color/color_grading.py:19:0: W0611: Unused torch.nn.functional imported as F (unused-import)
+src/color/color_grading.py:20:0: W0611: Unused Image imported from PIL (unused-import)
+src/color/color_grading.py:20:0: W0611: Unused ImageEnhance imported from PIL (unused-import)
+src/color/color_grading.py:21:0: W0611: Unused ndimage imported from scipy (unused-import)
+src/color/color_grading.py:21:0: W0611: Unused signal imported from scipy (unused-import)
+************* Module render.farm_manager
+src/render/farm_manager.py:8:0: W0611: Unused import json (unused-import)
+src/render/farm_manager.py:10:0: W0611: Unused import os (unused-import)
+src/render/farm_manager.py:13:0: W0611: Unused import socket (unused-import)
+src/render/farm_manager.py:14:0: W0611: Unused import subprocess (unused-import)
+src/render/farm_manager.py:18:0: W0611: Unused ProcessPoolExecutor imported from concurrent.futures (unused-import)
+src/render/farm_manager.py:18:0: W0611: Unused ThreadPoolExecutor imported from concurrent.futures (unused-import)
+src/render/farm_manager.py:19:0: W0611: Unused asdict imported from dataclasses (unused-import)
+src/render/farm_manager.py:20:0: W0611: Unused timedelta imported from datetime (unused-import)
+src/render/farm_manager.py:24:0: W0611: Unused Callable imported from typing (unused-import)
+************* Module utils.memory
+src/utils/memory.py:6:0: W0611: Unused Path imported from pathlib (unused-import)
+************* Module utils.secure_logger
+src/utils/secure_logger.py:10:0: W0611: Unused List imported from typing (unused-import)
+************* Module backend.reliability
+src/backend/reliability.py:21:0: W0611: Unused datetime imported from datetime (unused-import)
+src/backend/reliability.py:21:0: W0611: Unused timedelta imported from datetime (unused-import)
+************* Module backend.errors
+src/backend/errors.py:17:0: W0611: Unused import traceback (unused-import)
+************* Module motion.tracker
+src/motion/tracker.py:11:0: W0611: Unused Path imported from pathlib (unused-import)
+src/motion/tracker.py:12:0: W0611: Unused Any imported from typing (unused-import)
+************* Module audio.multitrack_processor
+src/audio/multitrack_processor.py:7:0: W0611: Unused import json (unused-import)
+src/audio/multitrack_processor.py:10:0: W0611: Unused deque imported from collections (unused-import)
+src/audio/multitrack_processor.py:13:0: W0611: Unused Path imported from pathlib (unused-import)
+src/audio/multitrack_processor.py:14:0: W0611: Unused Any imported from typing (unused-import)
+src/audio/multitrack_processor.py:14:0: W0611: Unused Union imported from typing (unused-import)
+src/audio/multitrack_processor.py:23:0: W0611: Unused import torchaudio (unused-import)
+src/audio/multitrack_processor.py:24:0: W0611: Unused torchaudio.functional imported as F (unused-import)
+src/audio/multitrack_processor.py:25:0: W0611: Unused torchaudio.transforms imported as T (unused-import)
+src/audio/multitrack_processor.py:27:0: W0611: Unused fft imported from scipy.fft (unused-import)
+src/audio/multitrack_processor.py:27:0: W0611: Unused fftfreq imported from scipy.fft (unused-import)
+src/audio/multitrack_processor.py:27:0: W0611: Unused ifft imported from scipy.fft (unused-import)
+************* Module audio.auto_ducking
+src/audio/auto_ducking.py:7:0: W0611: Unused import json (unused-import)
+src/audio/auto_ducking.py:11:0: W0611: Unused Path imported from pathlib (unused-import)
+src/audio/auto_ducking.py:12:0: W0611: Unused Any imported from typing (unused-import)
+src/audio/auto_ducking.py:12:0: W0611: Unused List imported from typing (unused-import)
+src/audio/auto_ducking.py:16:0: W0611: Unused soundfile imported as sf (unused-import)
+************* Module ai.shot_classifier
+src/ai/shot_classifier.py:15:0: W0611: Unused ABC imported from abc (unused-import)
+src/ai/shot_classifier.py:15:0: W0611: Unused abstractmethod imported from abc (unused-import)
+src/ai/shot_classifier.py:16:0: W0611: Unused field imported from dataclasses (unused-import)
+src/ai/shot_classifier.py:18:0: W0611: Unused Path imported from pathlib (unused-import)
+************* Module ai.color_grading_assistant
+src/ai/color_grading_assistant.py:15:0: W0611: Unused ABC imported from abc (unused-import)
+src/ai/color_grading_assistant.py:15:0: W0611: Unused abstractmethod imported from abc (unused-import)
+************* Module ai.voice_processor
+src/ai/voice_processor.py:14:0: W0611: Unused Dict imported from typing (unused-import)
+************* Module ai.scene_detector
+src/ai/scene_detector.py:9:0: W0611: Unused import time (unused-import)
+src/ai/scene_detector.py:15:0: W0611: Unused Any imported from typing (unused-import)
+src/ai/scene_detector.py:22:0: W0611: Unused signal imported from scipy (unused-import)
+************* Module ops.silence
+src/ops/silence.py:6:0: W0611: Unused import subprocess (unused-import)
+src/ops/silence.py:10:0: W0611: Unused Union imported from typing (unused-import)
+************* Module broll.selector
+src/broll/selector.py:9:0: W0611: Unused CLIPEmbedder imported from src.embedders.clip_embedder (unused-import)
+src/broll/selector.py:10:0: W0611: Unused VJEPAEmbedder imported from src.embedders.vjepa_embedder (unused-import)
+src/broll/selector.py:11:0: W0611: Unused cos imported from src.utils.common (unused-import)
+************* Module effects.effects_library
+src/effects/effects_library.py:10:0: W0611: Unused Union imported from typing (unused-import)
+src/effects/effects_library.py:16:0: W0611: Unused torch.nn imported as nn (unused-import)
+src/effects/effects_library.py:17:0: W0611: Unused torch.nn.functional imported as F (unused-import)
+src/effects/effects_library.py:18:0: W0611: Unused Image imported from PIL (unused-import)
+src/effects/effects_library.py:18:0: W0611: Unused ImageEnhance imported from PIL (unused-import)
+src/effects/effects_library.py:18:0: W0611: Unused ImageFilter imported from PIL (unused-import)
+src/effects/effects_library.py:19:0: W0611: Unused signal imported from scipy (unused-import)
+************* Module services.auth_service
+src/services/auth_service.py:9:0: W0611: Unused import threading (unused-import)
+************* Module thumbnails.smart_generator
+src/thumbnails/smart_generator.py:7:0: W0611: Unused import colorsys (unused-import)
+src/thumbnails/smart_generator.py:8:0: W0611: Unused import hashlib (unused-import)
+src/thumbnails/smart_generator.py:9:0: W0611: Unused import json (unused-import)
+src/thumbnails/smart_generator.py:11:0: W0611: Unused ThreadPoolExecutor imported from concurrent.futures (unused-import)
+************* Module backend_service_final
+backend_service_final.py:15:0: W0611: Unused import traceback (unused-import)
+backend_service_final.py:26:0: W0611: Unused import shutil (unused-import)
+backend_service_final.py:48:0: W0611: Unused API_VERSION imported from src.backend (unused-import)
+backend_service_final.py:48:0: W0611: Unused EXPORT_DIR imported from src.backend (unused-import)
+backend_service_final.py:48:0: W0611: Unused MAX_UPLOAD_SIZE imported from src.backend (unused-import)
+backend_service_final.py:48:0: W0611: Unused TASK_TTL_SECONDS imported from src.backend (unused-import)
+backend_service_final.py:48:0: W0611: Unused UPLOAD_DIR imported from src.backend (unused-import)
+backend_service_final.py:48:0: W0611: Unused AsyncExceptionHandler imported from src.backend (unused-import)
+backend_service_final.py:48:0: W0611: Unused ErrorHandler imported from src.backend (unused-import)
+backend_service_final.py:48:0: W0611: Unused ErrorResponse imported from src.backend (unused-import)
+backend_service_final.py:48:0: W0611: Unused NotFoundError imported from src.backend (unused-import)
+backend_service_final.py:48:0: W0611: Unused ProcessingError imported from src.backend (unused-import)
+backend_service_final.py:48:0: W0611: Unused ValidationError imported from src.backend (unused-import)
+backend_service_final.py:48:0: W0611: Unused error_handler imported from src.backend (unused-import)
+backend_service_final.py:48:0: W0611: Unused get_memory_optimizer imported from src.backend (unused-import)
+backend_service_final.py:288:0: W0611: Unused CommandInjectionPrevention imported from src.security.backend_security (unused-import)
+
+------------------------------------------------------------------
+Your code has been rated at 9.94/10 (previous run: 8.07/10, +1.87)

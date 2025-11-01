@@ -58,6 +58,10 @@ JWT_ALGORITHM = "HS256"
 RATE_LIMIT_REQUESTS_PER_MINUTE = 60
 RATE_LIMIT_UPLOAD_PER_HOUR = 10
 RATE_LIMIT_BURST_SIZE = 10
+RATE_LIMIT_PIPELINE_PER_MINUTE = 10  # Pipeline start requests per minute
+RATE_LIMIT_LOGIN_PER_MINUTE = 5  # Login attempts per minute
+RATE_LIMIT_DOWNLOAD_PER_MINUTE = 5  # Download requests per minute
+RATE_LIMIT_BUCKET_CLEANUP_MINUTES = 1  # Clean buckets older than this
 
 # Authentication
 MIN_PASSWORD_LENGTH = 8
@@ -75,6 +79,48 @@ ALLOWED_MIME_TYPES: Set[str] = {
     "video/x-m4v",
     "video/x-flv",
 }
+
+# Security patterns (for validation)
+SECURITY_COMMAND_INJECTION_PATTERNS = [
+    "rm -rf",
+    "sudo",
+    "chmod",
+    "passwd",
+    "wget",
+    "curl http",
+    "exec(",
+    "eval(",
+    "system(",
+    "shell_exec",
+    "__import__",
+    "DROP TABLE",
+    "DELETE FROM",
+    "UNION SELECT",
+    "INSERT INTO",
+]
+
+SECURITY_PATH_TRAVERSAL_PATTERNS = [
+    "../../../",
+    "..\\..\\..\\",
+    "/etc/passwd",
+    "/etc/shadow",
+    "C:\\Windows\\System32",
+]
+
+SECURITY_SCRIPT_INJECTION_PATTERNS = [
+    "<script",
+    "javascript:",
+    "onload=",
+    "onerror=",
+    "eval(",
+]
+
+# Convenience aliases for backward compatibility
+MAX_FIELD_SIZE_BYTES = MAX_FIELD_SIZE
+MAX_REQUEST_SIZE_BYTES = MAX_REQUEST_SIZE
+SECURITY_COMMAND_PATTERNS = SECURITY_COMMAND_INJECTION_PATTERNS
+SECURITY_PATH_PATTERNS = SECURITY_PATH_TRAVERSAL_PATTERNS
+SECURITY_SCRIPT_PATTERNS = SECURITY_SCRIPT_INJECTION_PATTERNS
 
 
 # =============================================================================

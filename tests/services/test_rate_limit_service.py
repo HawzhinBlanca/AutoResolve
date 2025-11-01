@@ -202,20 +202,28 @@ class TestGlobalRateLimiter:
         assert isinstance(limiter, RateLimiter)
 
     def test_rate_limit_decorator(self):
-        """Test rate_limit decorator"""
+        """Test rate_limit dependency factory"""
         from unittest.mock import Mock
 
         # Create proper mock request with client attribute
         request = Mock()
         request.client = Mock()
         request.client.host = "127.0.0.1"
+        request.state = Mock()
 
-        @rate_limit("pipeline_start")
-        def test_function(req):
-            return "success"
+        # rate_limit returns a dependency function, not a decorator
+        # It's used with FastAPI Depends() in actual usage
+        dependency_func = rate_limit("pipeline_start")
 
-        result = test_function(request)
-        assert result == "success"
+        # The dependency function takes request and returns None if successful
+        # It raises HTTPException if rate limit exceeded
+        try:
+            result = dependency_func(request)
+            assert result is None  # Success - no exception raised
+        except Exception as e:
+            # If rate limit exceeded, we'd get HTTPException
+            # But with fresh backend, first request should pass
+            assert False, f"Unexpected exception: {e}"
 
 
 # Pytest configuration
