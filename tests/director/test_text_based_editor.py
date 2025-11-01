@@ -52,4 +52,4 @@ class TestTextBasedEditor:
             pass
 
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.torch, pytest.mark.requires_torch]

@@ -101,4 +101,4 @@ class TestAnalyzeTension:
             assert isinstance(result, dict)
 
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.torch, pytest.mark.requires_torch]

@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = [pytest.mark.v5, pytest.mark.torch, pytest.mark.requires_torch]
+
 
 class TestPhase1CoreFeatures:
     """Test Phase 1 core features"""

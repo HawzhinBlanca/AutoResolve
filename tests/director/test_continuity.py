@@ -104,4 +104,4 @@ class TestDetectShotBoundaries:
             assert result["boundaries"] == []
 
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.torch, pytest.mark.requires_torch]

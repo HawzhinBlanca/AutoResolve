@@ -61,4 +61,4 @@ class TestCLIPEmbedder:
             assert len(segments) > 0
 
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.torch, pytest.mark.requires_torch]

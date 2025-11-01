@@ -6,6 +6,9 @@ import numpy as np
 import pytest
 import torch
 
+# Mark as torch-dependent - will be skipped in CI
+pytestmark = [pytest.mark.unit, pytest.mark.torch, pytest.mark.requires_torch]
+
 from src.embedders.vjepa_embedder import (
     DividedSpaceTimeAttention,
     DropPath,
@@ -420,4 +423,4 @@ class TestVJEPAEmbedderEmbedding:
             embedder.embed_segments("/invalid/video.mp4")
 
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.torch, pytest.mark.requires_torch]
