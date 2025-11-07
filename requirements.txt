@@ -10,7 +10,7 @@ peft==0.10.0
 open-clip-torch==2.20.0
 
 # Computer Vision / Media Processing
-pillow==10.3.0  # Fixes CVE-2024-28219
+pillow==12.0.0  # Fixes CVE-2024-28219
 av==12.1.0
 opencv-python==4.9.0.80  # Face detection and framing
 opencv-contrib-python==4.9.0.80  # Advanced computer vision algorithms
