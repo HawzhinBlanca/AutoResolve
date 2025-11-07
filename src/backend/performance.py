@@ -269,24 +269,6 @@ class RMSCalculator:
 
         return np.array(rms_values, dtype=np.float32)
 
-        @staticmethod
-        @lru_cache(maxsize=128)
-        def calculate_rms_cached(
-            audio_data_tuple: Tuple[float, ...],  # Use tuple for hashable audio data
-            sample_rate: int = 48000,
-            frame_length: int = 2048,
-        ) -> Tuple[float, ...]:
-            """
-            Calculate RMS with LRU caching (for repeated calculations)
-
-            The audio_data is passed as a tuple of floats to make it hashable for lru_cache.
-            """
-            audio_data = np.array(audio_data_tuple, dtype=np.float32)
-            rms_values = RMSCalculator.calculate_rms_optimized(
-                audio_data, sample_rate, frame_length
-            )
-            return tuple(rms_values.tolist())  # Return as tuple for caching
-
 
 class MemoryOptimizer:
     """

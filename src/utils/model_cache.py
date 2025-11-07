@@ -10,8 +10,24 @@ FEATURES:
 """
 
 import logging
+import os
 import threading
 from typing import Optional
+
+_SKIP_EMBEDDERS = os.getenv("AUTORESOLVE_SKIP_EMBEDDERS", "0").lower() in {"1", "true", "yes"}
+
+if not _SKIP_EMBEDDERS:  # pragma: no cover - heavy deps may be unavailable in tests
+    try:
+        from src.embedders.vjepa_embedder import VJEPAEmbedder  # type: ignore
+    except Exception:  # pylint: disable=broad-except
+        VJEPAEmbedder = None  # type: ignore
+    try:
+        from src.embedders.clip_embedder import CLIPEmbedder  # type: ignore
+    except Exception:  # pylint: disable=broad-except
+        CLIPEmbedder = None  # type: ignore
+else:
+    VJEPAEmbedder = None  # type: ignore
+    CLIPEmbedder = None  # type: ignore
 
 logger = logging.getLogger(__name__)
 
@@ -62,9 +78,13 @@ class EmbedderCache:
                 # Double-check locking pattern
                 if self._vjepa is None:
                     logger.info("Loading V-JEPA model (one-time initialization)...")
-                    from src.embedders.vjepa_embedder import VJEPAEmbedder
+                    embedder_cls = VJEPAEmbedder
+                    if embedder_cls is None:
+                        raise RuntimeError(
+                            "VJEPAEmbedder not available. Install model dependencies or patch the cache during tests."
+                        )
 
-                    self._vjepa = VJEPAEmbedder(use_real_vjepa2=True, memory_safe_mode=True)
+                    self._vjepa = embedder_cls(use_real_vjepa2=True, memory_safe_mode=True)
                     logger.info("✓ V-JEPA model loaded and cached")
 
         return self._vjepa
@@ -81,9 +101,13 @@ class EmbedderCache:
                 # Double-check locking pattern
                 if self._clip is None:
                     logger.info("Loading CLIP model (one-time initialization)...")
-                    from src.embedders.clip_embedder import CLIPEmbedder
+                    embedder_cls = CLIPEmbedder
+                    if embedder_cls is None:
+                        raise RuntimeError(
+                            "CLIPEmbedder not available. Install model dependencies or patch the cache during tests."
+                        )
 
-                    self._clip = CLIPEmbedder()
+                    self._clip = embedder_cls()
                     logger.info("✓ CLIP model loaded and cached")
 
         return self._clip

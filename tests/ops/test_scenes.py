@@ -1,68 +1,64 @@
-"""Tests for ops/scenes.py"""
+"""Tests for src/ops/scenes.py using synthetic video frames."""
 
-from unittest.mock import Mock, patch
+from pathlib import Path
 
+import numpy as np
 import pytest
 
-from src.ops.scenes import detect_scenes_from_video
+import src.ops.scenes as scenes
 
 
-class TestDetectScenesFromVideo:
-    """Test scene detection"""
+def test_detect_scenes_from_synthetic_video(tmp_path: Path):
+    # Prepare synthetic frames: first second red, second second green.
+    fps = 5
+    height, width = 32, 32
+    red_frame = np.full((height, width, 3), (0, 0, 255), dtype=np.uint8)
+    green_frame = np.full((height, width, 3), (0, 255, 0), dtype=np.uint8)
+    frames = [red_frame] * fps + [green_frame] * fps
 
-    def test_detect_scenes_invalid_file(self):
-        """Test detecting scenes with invalid file"""
-        with patch("cv2.VideoCapture") as mock_cap:
-            mock_cap.return_value.isOpened.return_value = False
+    # Inject lightweight cv2 stub behaviour from the mocked module in conftest.
+    cv2 = scenes.cv2  # MagicMock injected by test harness
+    cv2.CAP_PROP_FPS = 5
 
-            cuts = detect_scenes_from_video("nonexistent.mp4")
+    class StubVideoCapture:
+        def __init__(self):
+            self._idx = 0
 
-            assert cuts == []
+        def isOpened(self):
+            return True
 
-    def test_detect_scenes_zero_fps(self):
-        """Test detecting scenes with zero FPS"""
-        with patch("cv2.VideoCapture") as mock_cap:
-            cap = Mock()
-            cap.isOpened.return_value = True
-            cap.get.return_value = 0.0
-            mock_cap.return_value = cap
+        def read(self):
+            if self._idx >= len(frames):
+                return False, None
+            frame = frames[self._idx]
+            self._idx += 1
+            return True, frame
 
-            cuts = detect_scenes_from_video("test.mp4")
+        def get(self, prop):
+            if prop == cv2.CAP_PROP_FPS:
+                return fps
+            return 0
 
-            assert cuts == []
+        def release(self):
+            return None
 
-    def test_detect_scenes_with_frames(self):
-        """Test detecting scenes with video frames"""
-        with (
-            patch("cv2.VideoCapture") as mock_cap,
-            patch("cv2.cvtColor") as mock_cvt,
-            patch("cv2.calcHist") as mock_hist,
-            patch("cv2.normalize") as mock_norm,
-            patch("cv2.compareHist") as mock_compare,
-        ):
+    cv2.VideoCapture.return_value = StubVideoCapture()
+    cv2.COLOR_BGR2RGB = object()
+    cv2.cvtColor.side_effect = lambda frame, _code: frame
 
-            cap = Mock()
-            cap.isOpened.return_value = True
-            cap.get.return_value = 30.0  # 30 fps
+    def fake_hist(images, channels, mask, bins, ranges):
+        frame = images[0].astype(np.float32) / 255.0
+        return np.histogramdd(frame.reshape(-1, 3), bins=(8, 8, 8), range=((0, 1),) * 3)[0]
 
-            # Mock frame reading (2 frames)
-            cap.read.side_effect = [
-                (True, Mock()),  # First frame
-                (True, Mock()),  # Second frame
-                (False, None),  # End
-            ]
+    cv2.calcHist.side_effect = fake_hist
+    cv2.normalize.side_effect = lambda hist, dst: hist / (np.linalg.norm(hist) + 1e-12)
+    cv2.compareHist.side_effect = lambda h1, h2, method: float(np.sum(np.abs(h1 - h2)))
+    cv2.HISTCMP_BHATTACHARYYA = 0
 
-            mock_cap.return_value = cap
+    video_path = tmp_path / "synthetic.avi"
+    video_path.write_bytes(b"")  # Path only used for identification
 
-            # Mock histogram calculations
-            mock_hist.return_value = [[1.0] * 32] * 32
-            mock_norm.return_value = None
-            mock_compare.return_value = 0.5
+    cuts = scenes.detect_scenes_from_video(str(video_path), threshold=0.05)
 
-            cuts = detect_scenes_from_video("test.mp4")
-
-            # Should process frames
-            assert cap.read.call_count >= 2
-
-
-pytestmark = pytest.mark.unit
+    assert len(cuts) == 1
+    assert cuts[0] == pytest.approx(2.0, abs=0.2)

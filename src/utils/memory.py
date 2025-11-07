@@ -3,12 +3,12 @@ import os
 import random
 import time
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Dict
 
 import numpy as np
 import psutil
-import torch
+
+torch = None  # Optional PyTorch dependency (disabled in constrained envs)
 
 
 @dataclass
@@ -38,9 +38,9 @@ def set_seeds(seed=_DEF_SEED):
     with _seed_lock:
         random.seed(seed)
         np.random.seed(seed)
+        if torch is None:
+            return
         try:
-            import torch
-
             torch.manual_seed(seed)
 
             # Set CUDA seeds if available
@@ -123,6 +123,9 @@ def enforce_budget(b: Budget, device: str, aggressive: bool = True):
         break
 
     # Clear GPU cache
+    if torch is None:
+        return changes, b
+
     if device == "cuda":
         try:
             torch.cuda.empty_cache()

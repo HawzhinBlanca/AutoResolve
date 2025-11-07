@@ -4,10 +4,34 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AutoResolve - AI Video Editor</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='8' fill='%23667eea'/><path d='M20 10L28 20L20 30L12 20L20 10Z' fill='white'/></svg>" type="image/svg+xml">
     <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        /* Ensure main layout displays correctly */
+        .main-layout {
+            display: grid !important;
+            grid-template-columns: 2fr 1fr !important;
+            gap: 2rem !important;
+            width: 100% !important;
+            max-width: 1600px !important;
+            margin: 0 auto !important;
+        }
+        @media (max-width: 1200px) {
+            .main-layout {
+                grid-template-columns: 1fr !important;
+            }
+        }
+    </style>
+    <!-- CRITICAL FIX: API Key configuration for frontend authentication -->
+    <script>
+        // Set API key from environment or localStorage
+        // In production, this should be set via server-side template or secure config
+        window.API_KEY = window.API_KEY || localStorage.getItem('api_key') || '';
+        window.AUTH_TOKEN = window.AUTH_TOKEN || localStorage.getItem('auth_token') || '';
+    </script>
 </head>
 <body>
-    <div class="container" role="application">
+    <div class="container">
         <!-- Header -->
         <header class="header" role="banner">
             <div class="logo" aria-label="AutoResolve application">
@@ -31,19 +55,43 @@
             </div>
         </header>
 
+        <div id="appAlert" class="app-alert sr-only" role="alert" aria-live="assertive" tabindex="-1"></div>
+
         <!-- Main Content -->
         <main class="main-content" role="main">
-            <!-- Upload Section -->
-            <section class="upload-section" id="uploadSection" aria-labelledby="uploadHeading">
-                <div class="upload-area" id="dropZone" role="button" tabindex="0" aria-describedby="uploadHint">
-                    <svg class="upload-icon" width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    <h2 id="uploadHeading">Drop your video here</h2>
-                    <p>or click to browse</p>
-                    <input type="file" id="fileInput" accept="video/*" hidden>
-                    <button class="btn btn-primary" id="browseBtn">Browse Files</button>
-                    <p class="upload-hint" id="uploadHint">Supports MP4, MOV, AVI • Max 2GB</p>
+            <!-- Videos Library - Main Focus -->
+            <section class="videos-library" id="recentUploadsSection">
+                <div class="library-header">
+                    <div>
+                        <h2>Your Videos</h2>
+                        <p class="library-subtitle">Click any video to process it, or upload a new one</p>
+                    </div>
+                    <button class="btn btn-primary" id="uploadNewBtn">
+                        <span>➕</span> Upload New Video
+                    </button>
+                </div>
+                <div class="videos-grid" id="uploadsGrid">
+                    <div class="loading-uploads">Loading your videos...</div>
+                </div>
+            </section>
+
+            <!-- Upload Section - Hidden by default, shown when button clicked -->
+            <section class="upload-section hidden" id="uploadSection" aria-labelledby="uploadHeading">
+                <div class="upload-card-wrapper">
+                    <div class="upload-header">
+                        <h2 id="uploadHeading">Upload New Video</h2>
+                        <button class="btn btn-secondary" id="cancelUploadBtn">Cancel</button>
+                    </div>
+                    <div class="upload-area" id="dropZone" role="button" tabindex="0" aria-describedby="uploadHint appAlert">
+                        <svg class="upload-icon" width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <h3>Drop your video here</h3>
+                        <p>or click to browse</p>
+                        <input type="file" id="fileInput" accept="video/*" hidden>
+                        <button class="btn btn-primary" id="browseBtn">Browse Files</button>
+                        <p class="upload-hint" id="uploadHint">Supports MP4, MOV, AVI • Max 2GB</p>
+                    </div>
                 </div>
             </section>
 
@@ -168,6 +216,17 @@
             </p>
         </footer>
     </div>
+
+    <dialog id="confirmationDialog" aria-labelledby="confirmDialogTitle" aria-describedby="confirmDialogMessage">
+        <form method="dialog" class="dialog-form">
+            <h2 id="confirmDialogTitle">Confirm Action</h2>
+            <p id="confirmDialogMessage"></p>
+            <div class="dialog-actions">
+                <button class="btn btn-secondary" value="cancel">Keep Processing</button>
+                <button class="btn btn-danger" value="confirm">Cancel Processing</button>
+            </div>
+        </form>
+    </dialog>
 
     <script src="/static/js/app.js"></script>
 </body>

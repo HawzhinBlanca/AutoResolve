@@ -14,6 +14,7 @@ Architecture:
 """
 
 import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Set
@@ -33,7 +34,7 @@ BASE_DIR = Path(os.getenv("AUTORESOLVE_BASE_DIR", str(Path.cwd()))).resolve()
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads"))).resolve()
 EXPORT_DIR = Path(os.getenv("EXPORT_DIR", str(BASE_DIR / "exports"))).resolve()
 CACHE_DIR = Path(os.getenv("CACHE_DIR", str(BASE_DIR / "cache"))).resolve()
-TEMP_DIR = Path(os.getenv("TEMP_DIR", "/tmp")).resolve()
+TEMP_DIR = Path(os.getenv("TEMP_DIR", tempfile.gettempdir())).resolve()
 STATIC_DIR = BASE_DIR / "static"
 
 

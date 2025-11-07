@@ -10,10 +10,11 @@ Supports both EDL and FCXML formats
 
 import json
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Dict, List
-from xml.dom import minidom
+
+from defusedxml import ElementTree as ET
+from defusedxml import minidom
 
 
 def timecode_from_seconds(seconds: float, fps: int = 30) -> str:

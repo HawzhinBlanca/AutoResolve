@@ -227,10 +227,55 @@ class AudioMetricsBuilder:
     """
 
     @staticmethod
-    def build(stream: Dict) -> AudioMetrics:
-        """Build AudioMetrics from stream data"""
+    def build(stream: Dict, video_path: Path) -> AudioMetrics:
+        """Build AudioMetrics from stream data and audio analysis."""
+        import av
+        import numpy as np
+        import pyloudnorm as pl
+
         sample_rate = int(stream.get("sample_rate", 48000))
-        peak_db = -3.0  # Placeholder - would use pyloudnorm
+
+        loudness_lufs = -70.0
+        peak_db = -70.0
+
+        try:
+            with av.open(str(video_path)) as container:
+                audio_stream = container.streams.get(audio=0)[0]
+
+                # Decode audio to numpy array, resample if necessary
+                resampler = av.AudioResampler(format="s16", layout="mono", rate=sample_rate)
+                audio_frames = []
+                for frame in container.decode(audio_stream):
+                    resampled_frame = resampler.resample(frame)
+                    if resampled_frame:
+                        audio_frames.extend(resampled_frame)
+
+                if audio_frames:
+                    # Ensure data is float for pyloudnorm
+                    audio_data = np.concatenate(
+                        [frame.to_ndarray() for frame in audio_frames], axis=1
+                    )[0].astype(np.float32)
+
+                    # Normalize to -1.0 to 1.0 range
+                    if np.issubdtype(audio_data.dtype, np.integer):
+                        audio_data = audio_data / np.iinfo(audio_data.dtype).max
+
+                    # Create loudness meter
+                    meter = pl.Meter(sample_rate)
+
+                    # Measure loudness
+                    loudness_lufs = meter.integrated_loudness(audio_data)
+
+                    # Measure peak
+                    peak_db = (
+                        20 * np.log10(np.max(np.abs(audio_data)))
+                        if np.max(np.abs(audio_data)) > 0
+                        else -np.inf
+                    )
+
+        except Exception as e:
+            logger.warning(f"Could not perform loudness analysis with pyloudnorm: {e}")
+
         clipping = peak_db > -1.0
 
         return AudioMetrics(
@@ -238,11 +283,11 @@ class AudioMetricsBuilder:
             channels=int(stream.get("channels", 2)),
             codec=stream.get("codec_name", "unknown"),
             bitrate=stream.get("bit_rate", "0"),
-            loudness_lufs=-16.0,  # Placeholder
+            loudness_lufs=loudness_lufs,
             peak_db=peak_db,
             clipping_detected=clipping,
-            silence_percent=0.0,
-            dynamic_range=12.0,
+            silence_percent=0.0,  # This would be another analysis step
+            dynamic_range=0.0,  # This would be another analysis step
         )
 
 
@@ -490,7 +535,7 @@ class AudioAnalyzer:
                 issues.append(self._create_warning_issue("No audio stream found"))
                 return None
 
-            metrics = AudioMetricsBuilder.build(stream)
+            metrics = AudioMetricsBuilder.build(stream, video_path)
 
             for validator in self.validators:
                 validator.validate(metrics, issues)

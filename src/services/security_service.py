@@ -45,7 +45,7 @@ class CommandInjectionValidator(SecurityValidator):
                 )
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Security violation: command injection pattern detected ({pattern})",
+                    detail=f"Security scan rejected: command injection pattern detected ({pattern})",
                 )
 
 
@@ -64,7 +64,8 @@ class PathTraversalValidator(SecurityValidator):
                     extra={"pattern": pattern, "content_preview": content[:50]},
                 )
                 raise HTTPException(
-                    status_code=422, detail="Security violation: path traversal attempt detected"
+                    status_code=422,
+                    detail="Security scan rejected: path traversal attempt detected",
                 )
 
 
@@ -83,7 +84,8 @@ class ScriptInjectionValidator(SecurityValidator):
                     extra={"pattern": pattern, "content_preview": content[:50]},
                 )
                 raise HTTPException(
-                    status_code=422, detail="Security violation: script injection attempt detected"
+                    status_code=422,
+                    detail="Security scan rejected: script injection attempt detected",
                 )
 
 
@@ -106,7 +108,7 @@ class SizeLimitValidator(SecurityValidator):
             )
             raise HTTPException(
                 status_code=422,
-                detail=f"Security violation: input exceeds size limit ({self.max_field_size} bytes)",
+                detail=f"Security scan rejected: input exceeds size limit ({self.max_field_size} bytes)",
             )
 
 
@@ -185,7 +187,7 @@ class SecurityService:
             )
             raise HTTPException(
                 status_code=422,
-                detail=f"Security violation: request exceeds total size limit ({MAX_REQUEST_SIZE_BYTES} bytes)",
+                detail=f"Security scan rejected: request exceeds total size limit ({MAX_REQUEST_SIZE_BYTES} bytes)",
             )
 
 

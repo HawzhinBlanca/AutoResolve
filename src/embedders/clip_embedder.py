@@ -1,9 +1,28 @@
 import hashlib
+import os
 
 import av
-import open_clip
-import torch
 from PIL import Image
+
+_SKIP_EMBEDDERS = os.getenv("AUTORESOLVE_SKIP_EMBEDDERS", "0").lower() in {"1", "true", "yes"}
+
+if not _SKIP_EMBEDDERS:  # pragma: no cover - heavy deps optional
+    import open_clip  # type: ignore
+    import torch  # type: ignore
+else:  # Lightweight stubs used in constrained test environments
+    open_clip = None  # type: ignore
+    torch = None  # type: ignore
+
+
+def _inference_mode_decorator():
+    if torch is not None:  # pragma: no cover
+        return torch.inference_mode()
+
+    def _identity(fn):
+        return fn
+
+    return _identity
+
 
 from src.utils.cache import key, load, save
 from src.utils.memory import Budget, enforce_budget, set_seeds
@@ -18,6 +37,11 @@ class CLIPEmbedder:
         seed=1234,
     ):
         set_seeds(seed)
+        if torch is None or open_clip is None:
+            raise RuntimeError(
+                "CLIP model dependencies unavailable (AUTORESOLVE_SKIP_EMBEDDERS=1)."
+            )
+
         self.device = "mps" if torch.backends.mps.is_available() else "cpu"
         self.model, _, self.preprocess = open_clip.create_model_and_transforms(
             model_name, pretrained=pretrained, device=self.device
@@ -51,7 +75,7 @@ class CLIPEmbedder:
         c.close()
         return frames, ts
 
-    @torch.inference_mode()
+    @_inference_mode_decorator()
     def embed_segments(
         self, video_path, fps=1.0, window=16, strategy="temp_attn", max_segments=500
     ):
@@ -86,7 +110,7 @@ class CLIPEmbedder:
         save(self.cache_dir, k, segs, meta)
         return segs, meta
 
-    @torch.inference_mode()
+    @_inference_mode_decorator()
     def encode_text(self, texts):
         tok = self.tokenize(texts).to(self.device)
         z = self.model.encode_text(tok)

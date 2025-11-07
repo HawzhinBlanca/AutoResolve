@@ -20,6 +20,7 @@ import jwt
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
+import backend_service_final
 from backend_service_final import _pytector_scan, app, validate_video_path
 
 
@@ -87,6 +88,7 @@ class TestSecurityCompliance:
 
     def test_rate_limiting_auth(self, client):
         """Test rate limiting on auth endpoints"""
+        backend_service_final._rate_limiter.reset()
         # Make multiple rapid requests
         for i in range(10):
             response = client.post("/auth/login", json={"username": "test", "password": "wrong"})
@@ -232,8 +234,7 @@ class TestPerformanceOptimizations:
         assert vectorized_time < 1.0  # Should process 10s audio in < 1s
         assert isinstance(windows, list)
 
-    @pytest.mark.asyncio
-    async def test_async_silence_detection(self):
+    def test_async_silence_detection(self):
         """Test async silence detection doesn't block"""
         from src.ops.silence import SilenceRemover
 
@@ -241,19 +242,22 @@ class TestPerformanceOptimizations:
         with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp:
             tmp_path = tmp.name
 
-        try:
-            remover = SilenceRemover()
+        async def _run():
+            try:
+                remover = SilenceRemover()
 
-            # Should not block event loop
-            result = await remover.remove_silence_async(tmp_path)
-            assert isinstance(result, dict)
-            assert "keep_windows" in result
-        except Exception as e:
-            # Expected if ffmpeg not available in test env
-            if "ffmpeg" not in str(e).lower():
-                raise
-        finally:
-            os.unlink(tmp_path)
+                # Should not block event loop
+                result = await remover.remove_silence_async(tmp_path)
+                assert isinstance(result, dict)
+                assert "keep_windows" in result
+            except Exception as e:
+                # Expected if ffmpeg not available in test env
+                if "ffmpeg" not in str(e).lower():
+                    raise
+            finally:
+                os.unlink(tmp_path)
+
+        asyncio.run(_run())
 
 
 class TestConnectionPooling:

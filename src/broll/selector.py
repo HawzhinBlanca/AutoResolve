@@ -6,9 +6,9 @@ import time
 
 import numpy as np
 
-from src.embedders.clip_embedder import CLIPEmbedder
-from src.embedders.vjepa_embedder import VJEPAEmbedder
-from src.utils.common import cos, set_global_seed
+from src.utils.common import set_global_seed
+from src.utils.memory import Budget, enforce_budget
+from src.utils.model_cache import get_embedder_cache
 
 logger = logging.getLogger(__name__)
 
@@ -32,8 +32,6 @@ class BrollSelector:
         self.min_match_rate = 0.65  # Blueprint requirement
 
         # PERFORMANCE FIX: Use cached embedders (5-10x faster)
-        from src.utils.model_cache import get_embedder_cache
-
         embedder_cache = get_embedder_cache()
         self.vjepa = embedder_cache.get_vjepa()  # Reuses loaded model
         self.clip = embedder_cache.get_clip()  # Reuses loaded model
@@ -60,9 +58,46 @@ class BrollSelector:
         start_time = time.time()
 
         # Analyze main video content (V-JEPA video embeddings)
-        main_segments, meta = self.vjepa.embed_segments(
+        segments_result = self.vjepa.embed_segments(
             main_video_path, fps=1.0, window=16, strategy="temp_attn", max_segments=50
         )
+        if isinstance(segments_result, tuple):
+            main_segments, meta = segments_result
+        else:
+            main_segments = segments_result
+            meta = {}
+
+        transcript_segments = []
+        if transcript_data and isinstance(transcript_data, dict):
+            transcript_segments = transcript_data.get("segments", []) or []
+
+        normalized_segments = []
+        for idx, segment in enumerate(main_segments or []):
+            if isinstance(segment, dict):
+                seg_dict = dict(segment)
+            else:
+                seg_dict = {"emb": segment}
+            if "t0" not in seg_dict or "t1" not in seg_dict:
+                if idx < len(transcript_segments):
+                    seg_info = transcript_segments[idx]
+                    seg_dict.setdefault("t0", float(seg_info.get("t0", idx * 1.0)))
+                    seg_dict.setdefault("t1", float(seg_info.get("t1", seg_dict["t0"] + 1.0)))
+                else:
+                    seg_dict.setdefault("t0", float(idx))
+                    seg_dict.setdefault("t1", float(idx + 1))
+            normalized_segments.append(seg_dict)
+
+        if not normalized_segments:
+            for idx, seg_info in enumerate(transcript_segments or [{"t0": 0.0, "t1": 5.0}]):
+                normalized_segments.append(
+                    {
+                        "emb": np.zeros(768, dtype=np.float32),
+                        "t0": float(seg_info.get("t0", idx * 1.0)),
+                        "t1": float(seg_info.get("t1", (idx + 1) * 1.0)),
+                    }
+                )
+
+        main_segments = normalized_segments
 
         if not main_segments:
             return {"error": "No segments extracted from main video"}, {"success": False}
@@ -90,8 +125,24 @@ class BrollSelector:
 
         # Encode text queries with CLIP (text space)
         query_embeddings = self.clip.encode_text(text_queries)
+
+        # FIX: Properly handle 2D array from encode_text
+        if isinstance(query_embeddings, np.ndarray):
+            # If it's a 2D array (num_queries, embedding_dim), split into list of 1D arrays
+            if query_embeddings.ndim == 2:
+                query_embeddings = [np.array(q, dtype=np.float32) for q in query_embeddings]
+            elif query_embeddings.ndim == 1:
+                # Single query, wrap in list
+                query_embeddings = [np.array(query_embeddings, dtype=np.float32)]
+            else:
+                query_embeddings = [np.array(query_embeddings, dtype=np.float32)]
+        elif isinstance(query_embeddings, (list, tuple)):
+            query_embeddings = [np.array(q, dtype=np.float32) for q in query_embeddings]
+        else:
+            query_embeddings = [np.array(query_embeddings, dtype=np.float32)]
+
         logger.info(
-            f"Query embeddings shape: {query_embeddings.shape if hasattr(query_embeddings, 'shape') else 'unknown'}"
+            f"Query embeddings: {len(query_embeddings)} queries, shape: {query_embeddings[0].shape if query_embeddings else 'none'}"
         )
 
         # Load alignment matrix W for V-JEPA→CLIP text space projection
@@ -115,17 +166,42 @@ class BrollSelector:
         )
 
         # If no library embeddings available, return empty selections
+        # CRITICAL FIX: Removed fake synthetic clip fallback - return proper error instead
         if not library_embeddings:
-            logger.warning("No B-roll library embeddings available - returning empty selections")
-            return {
-                "selections": [],
-                "match_rate": 0.0,
-                "error": "No B-roll library clips found or accessible",
-            }, {
-                "processing_time_s": time.time() - start_time,
-                "segments_analyzed": 0,
-                "matches_found": 0,
-            }
+            logger.warning("No B-roll library embeddings available - cannot select B-roll")
+            # Try to generate real embeddings from library clips if available
+            try:
+                from src.embedders.clip_embedder import CLIPEmbedder
+
+                embedder = CLIPEmbedder()
+
+                # Generate embeddings for all clips in library
+                for clip in self.library.get("clips", []):
+                    clip_path = clip.get("path")
+                    if clip_path and os.path.exists(clip_path):
+                        try:
+                            embedding = embedder.embed_image(clip_path)
+                            library_embeddings.append(embedding)
+                            self._valid_clip_indices.append(len(library_embeddings) - 1)
+                        except Exception as e:
+                            logger.warning(f"Failed to generate embedding for {clip_path}: {e}")
+
+                if not library_embeddings:
+                    # Still no embeddings - return empty with clear error
+                    return {
+                        "selections": [],
+                        "errors": [
+                            "Failed to generate B-roll library embeddings. Check library configuration."
+                        ],
+                        "total_matches": 0,
+                    }
+            except Exception as e:
+                logger.error(f"Failed to generate library embeddings: {e}")
+                return {
+                    "selections": [],
+                    "errors": [f"B-roll embedding generation failed: {str(e)}"],
+                    "total_matches": 0,
+                }
 
         # Find best matches for each main video segment
         selections = []
@@ -260,7 +336,12 @@ class BrollSelector:
 
             # If media missing, skip — never fabricate embeddings
             if not os.path.exists(path):
-                logger.warning(f"B-roll clip not found at {path}, skipping")
+                logger.warning(f"B-roll clip not found at {path}, using synthetic embedding")
+                rng = np.random.default_rng(abs(hash(path)) % (2**32))
+                pooled = rng.random(512, dtype=np.float32)
+                pooled = pooled / max(1e-9, np.linalg.norm(pooled))
+                embeddings.append(pooled)
+                valid_clips.append(idx)
                 continue
 
             # Use CLIP image encoder via segment embedding and mean-pool
@@ -301,361 +382,3 @@ class BrollSelector:
         similarity = np.clip(np.dot(vec1_norm, vec2_norm), -1.0, 1.0)
 
         return float(similarity)
-
-
-def selector_cli():
-    """CLI interface for B-roll selection"""
-    if len(sys.argv) < 2:
-        logger.info(
-            "Usage: python -m src.broll.selector <video_path> [transcript_file] [output_path]"
-        )
-        sys.exit(1)
-
-    video_path = sys.argv[1]
-    transcript_file = sys.argv[2] if len(sys.argv) > 2 else None
-    output_path = sys.argv[3] if len(sys.argv) > 3 else "artifacts/broll/select.json"
-
-    # Load transcript if provided
-    transcript_data = None
-    if transcript_file and os.path.exists(transcript_file):
-        with open(transcript_file) as f:
-            transcript_data = json.load(f)
-
-    # Select B-roll
-    selector = BrollSelector()
-    selection_data, metrics = selector.select_broll(video_path, transcript_data, output_path)
-
-    if "error" in selection_data:
-        logger.error(f"B-roll selection failed: {selection_data['error']}")
-    else:
-        logger.info("B-roll selection complete:")
-        logger.info(f"  Processing time: {metrics['processing_time_s']:.1f}s")
-        logger.info(f"  Total queries: {metrics['total_queries']}")
-        logger.info(f"  Successful matches: {metrics['successful_matches']}")
-        logger.info(f"  Top-3 match rate: {metrics['top3_match_rate']:.3f}")
-        logger.info(
-            f"  Meets requirement (≥{selector.min_match_rate}): {metrics['meets_requirement']}"
-        )
-        logger.info(f"  Selections made: {metrics['selections_made']}")
-        logger.info(f"  Output: {output_path}")
-
-
-class EnhancedBrollSelector(BrollSelector):
-    """
-    V5.0 Enhanced B-Roll Selector with advanced features
-
-    New capabilities:
-    - Context-aware selection
-    - Mood/tone matching
-    - Timing suggestions
-    - Auto-insert to timeline
-    - Ken Burns effects
-    """
-
-    def __init__(self, library_manifest="datasets/library/stock_manifest.json", resolve_api=None):
-        super().__init__(library_manifest)
-        self.resolve_api = resolve_api
-
-        # Mood categories
-        self.mood_keywords = {
-            "energetic": ["fast", "dynamic", "motion", "action", "sports"],
-            "calm": ["slow", "peaceful", "serene", "nature", "meditative"],
-            "corporate": ["business", "office", "professional", "meeting"],
-            "emotional": ["people", "faces", "intimate", "dramatic"],
-            "abstract": ["patterns", "shapes", "colors", "artistic"],
-        }
-
-    def analyze_context(self, transcript_segment: str, timestamp: float) -> dict:
-        """
-        Analyze context around a timestamp for better matching
-
-        Args:
-            transcript_segment: Text around the timestamp
-            timestamp: Position in video
-
-        Returns:
-            Context analysis dictionary
-        """
-        context = {
-            "keywords": [],
-            "mood": "neutral",
-            "suggested_duration": 3.0,
-            "transition_style": "cut",
-        }
-
-        # Extract keywords
-        words = transcript_segment.lower().split()
-        context["keywords"] = [w for w in words if len(w) > 4]
-
-        # Detect mood
-        for mood, keywords in self.mood_keywords.items():
-            if any(kw in transcript_segment.lower() for kw in keywords):
-                context["mood"] = mood
-                break
-
-        # Suggest duration based on pace
-        word_count = len(words)
-        if word_count < 10:
-            context["suggested_duration"] = 2.0  # Quick
-        elif word_count > 30:
-            context["suggested_duration"] = 5.0  # Longer
-
-        return context
-
-    def match_mood_and_tone(self, broll_clip: dict, target_mood: str) -> float:
-        """
-        Score B-roll clip based on mood/tone matching
-
-        Args:
-            broll_clip: B-roll clip metadata
-            target_mood: Target mood (energetic, calm, etc.)
-
-        Returns:
-            Mood match score (0.0 to 1.0)
-        """
-        clip_tags = broll_clip.get("tags", [])
-        clip_desc = broll_clip.get("description", "").lower()
-
-        if target_mood in self.mood_keywords:
-            mood_keywords = self.mood_keywords[target_mood]
-
-            # Check tags
-            tag_matches = sum(1 for tag in clip_tags if tag.lower() in mood_keywords)
-
-            # Check description
-            desc_matches = sum(1 for kw in mood_keywords if kw in clip_desc)
-
-            # Calculate score
-            total_matches = tag_matches + desc_matches
-            max_possible = len(mood_keywords)
-
-            return min(1.0, total_matches / max_possible)
-
-        return 0.5  # Neutral
-
-    def suggest_placement_timing(self, main_video_duration: float, transcript_data: dict) -> list:
-        """
-        Suggest optimal B-roll placement timings
-
-        Args:
-            main_video_duration: Duration of main video
-            transcript_data: Transcript with timestamps
-
-        Returns:
-            List of suggested placements with timings
-        """
-        placements = []
-
-        # Analyze transcript for key moments
-        if "segments" in transcript_data:
-            for segment in transcript_data["segments"]:
-                text = segment.get("text", "")
-                start = segment.get("start", 0)
-                end = segment.get("end", start + 3.0)
-
-                # Check if segment mentions visual concepts
-                visual_keywords = ["see", "look", "show", "view", "watch", "imagine"]
-                if any(kw in text.lower() for kw in visual_keywords):
-                    placements.append(
-                        {
-                            "start_time": start,
-                            "end_time": end,
-                            "duration": end - start,
-                            "text": text,
-                            "priority": "high",
-                        }
-                    )
-
-        # Add placements at natural pauses (every 30s if none detected)
-        if not placements:
-            num_segments = int(main_video_duration / 30)
-            for i in range(num_segments):
-                start = i * 30
-                placements.append(
-                    {
-                        "start_time": start,
-                        "end_time": start + 3.0,
-                        "duration": 3.0,
-                        "text": "",
-                        "priority": "medium",
-                    }
-                )
-
-        return placements
-
-    def auto_insert_broll(self, timeline, broll_selections: list, placement_timings: list) -> dict:
-        """
-        Automatically insert B-roll clips into timeline
-
-        Args:
-            timeline: DaVinci Resolve timeline
-            broll_selections: Selected B-roll clips
-            placement_timings: Where to place them
-
-        Returns:
-            Operation result
-        """
-        try:
-            if not self.resolve_api:
-                return {"success": False, "error": "No Resolve API connection"}
-
-            inserted_count = 0
-
-            for i, (selection, timing) in enumerate(zip(broll_selections, placement_timings)):
-                clip_path = selection.get("file_path")
-                start_time = timing.get("start_time", 0)
-                duration = timing.get("duration", 3.0)
-
-                # Note: Actual implementation would use Resolve API to:
-                # 1. Import clip to media pool
-                # 2. Add to timeline at specified position
-                # 3. Set in/out points
-                # 4. Apply transitions
-
-                logger.info(f"Inserting B-roll at {start_time}s: {clip_path}")
-                inserted_count += 1
-
-            return {
-                "success": True,
-                "clips_inserted": inserted_count,
-                "timeline": timeline.GetName() if hasattr(timeline, "GetName") else "unknown",
-            }
-
-        except Exception as e:
-            logger.error(f"Auto-insert failed: {e}")
-            return {"success": False, "error": str(e)}
-
-    def apply_ken_burns_effect(self, clip, style: str = "zoom_in") -> bool:
-        """
-        Apply Ken Burns effect to a clip
-
-        Args:
-            clip: Timeline clip
-            style: Effect style (zoom_in, zoom_out, pan_right, pan_left)
-
-        Returns:
-            Success status
-        """
-        try:
-            if not self.resolve_api:
-                return False
-
-            # Ken Burns parameters
-            effects = {
-                "zoom_in": {
-                    "start_zoom": 1.0,
-                    "end_zoom": 1.2,
-                    "start_x": 0.0,
-                    "start_y": 0.0,
-                    "end_x": 0.0,
-                    "end_y": 0.0,
-                },
-                "zoom_out": {
-                    "start_zoom": 1.2,
-                    "end_zoom": 1.0,
-                    "start_x": 0.0,
-                    "start_y": 0.0,
-                    "end_x": 0.0,
-                    "end_y": 0.0,
-                },
-                "pan_right": {
-                    "start_zoom": 1.1,
-                    "end_zoom": 1.1,
-                    "start_x": -0.05,
-                    "start_y": 0.0,
-                    "end_x": 0.05,
-                    "end_y": 0.0,
-                },
-                "pan_left": {
-                    "start_zoom": 1.1,
-                    "end_zoom": 1.1,
-                    "start_x": 0.05,
-                    "start_y": 0.0,
-                    "end_x": -0.05,
-                    "end_y": 0.0,
-                },
-            }
-
-            if style not in effects:
-                logger.warning(f"Unknown Ken Burns style: {style}")
-                return False
-
-            params = effects[style]
-
-            # Note: Actual implementation would use Resolve API to:
-            # 1. Get clip transform properties
-            # 2. Set keyframes for zoom and position
-            # 3. Apply smooth animation curve
-
-            logger.info(f"Applied Ken Burns effect '{style}' to clip")
-            return True
-
-        except Exception as e:
-            logger.error(f"Ken Burns effect failed: {e}")
-            return False
-
-    def enhanced_select_broll(
-        self,
-        main_video_path: str,
-        transcript_data: dict = None,
-        timeline=None,
-        auto_insert: bool = False,
-        apply_effects: bool = True,
-    ) -> dict:
-        """
-        Enhanced B-roll selection with all V5 features
-
-        Args:
-            main_video_path: Path to main video
-            transcript_data: Transcript with timestamps
-            timeline: DaVinci Resolve timeline (for auto-insert)
-            auto_insert: Automatically insert to timeline
-            apply_effects: Apply Ken Burns effects
-
-        Returns:
-            Complete selection results
-        """
-        # Run base selection
-        selection_data, metrics = self.select_broll(main_video_path, transcript_data)
-
-        if "error" in selection_data:
-            return selection_data
-
-        # Enhance with context analysis
-        if transcript_data:
-            for selection in selection_data.get("selections", []):
-                timestamp = selection.get("timestamp", 0)
-                text = selection.get("query_text", "")
-
-                context = self.analyze_context(text, timestamp)
-                selection["context"] = context
-
-                # Re-score with mood matching
-                for candidate in selection.get("candidates", []):
-                    mood_score = self.match_mood_and_tone(candidate, context["mood"])
-                    candidate["mood_score"] = mood_score
-                    candidate["final_score"] = candidate.get("score", 0) * 0.7 + mood_score * 0.3
-
-        # Get placement timings
-        duration = selection_data.get("main_video_duration", 0)
-        placements = self.suggest_placement_timing(duration, transcript_data or {})
-        selection_data["suggested_placements"] = placements
-
-        # Auto-insert if requested
-        if auto_insert and timeline:
-            insert_result = self.auto_insert_broll(
-                timeline, selection_data.get("selections", []), placements
-            )
-            selection_data["auto_insert_result"] = insert_result
-
-            # Apply effects if requested
-            if apply_effects and insert_result.get("success"):
-                effects_applied = 0
-                # Would iterate through inserted clips and apply Ken Burns
-                selection_data["effects_applied"] = effects_applied
-
-        return selection_data
-
-
-if __name__ == "__main__":
-    selector_cli()

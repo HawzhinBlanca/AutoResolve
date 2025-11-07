@@ -15,15 +15,13 @@ Architecture:
 - Single Responsibility throughout
 """
 
-import hashlib
 import logging
 import os
 import secrets
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional, Set, Tuple
-
-import magic  # python-magic for content-type validation
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +66,7 @@ class JWTSecretValidator:
     """
 
     MIN_LENGTH = 32
-    MIN_ENTROPY_BITS = 128
+    MIN_ENTROPY_BITS = 256  # Increased for production security
 
     @staticmethod
     def validate(secret: str, environment: str) -> Tuple[bool, Optional[str]]:
@@ -152,7 +150,7 @@ class PathSecurityManager:
             self.allowed_base_dirs = [
                 Path(os.getenv("VIDEOS_DIR", str(base_dir / "videos"))).resolve(),
                 Path(os.getenv("UPLOAD_DIR", str(base_dir / "uploads"))).resolve(),
-                Path(os.getenv("TEMP_DIR", "/tmp")).resolve(),
+                Path(os.getenv("TEMP_DIR", tempfile.gettempdir())).resolve(),
                 base_dir / "tests" / "fixtures",
             ]
         else:

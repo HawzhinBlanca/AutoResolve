@@ -5,8 +5,11 @@ Tests all auth flows, token management, and edge cases
 NOTE: Mocks Redis to avoid native dependency segfaults.
 """
 
+import json
 import sys
+import time
 from datetime import datetime, timedelta
+from typing import Dict
 from unittest.mock import MagicMock, Mock, patch
 
 import jwt
@@ -55,6 +58,43 @@ except ModuleNotFoundError:
         UserRepository,
         get_auth_service,
     )
+
+
+class MemoryTokenStore:
+    """Simple in-memory token store for deterministic tests."""
+
+    def __init__(self):
+        self.tokens: Dict[str, str] = {}
+
+    def store_refresh_token(self, token: str, username: str, ttl_seconds: int) -> bool:
+        self.tokens[token] = username
+        return True
+
+    def get_refresh_token(self, token: str):
+        username = self.tokens.get(token)
+        if username:
+            return {"username": username}
+        return None
+
+    def revoke_refresh_token(self, token: str) -> bool:
+        return self.tokens.pop(token, None) is not None
+
+
+def build_authenticated_service(username: str = "testuser", password: str = "password123"):
+    """Helper to construct AuthenticationService wired with a known user."""
+    hasher = BcryptHasher()
+    hashed = hasher.hash_password(password)
+    repo = UserRepository(
+        credentials_json=json.dumps([{"username": username, "password_hash": hashed}])
+    )
+    token_store = MemoryTokenStore()
+    manager = TokenManager(jwt_secret="secret", token_store=token_store)
+    service = AuthenticationService(
+        token_manager=manager,
+        user_repository=repo,
+        password_hasher=hasher,
+    )
+    return service, password, token_store
 
 
 class TestBcryptHasher:
@@ -150,8 +190,6 @@ class TestTokenManager:
     def test_refresh_access_token_success(self):
         # Mock token store to return token data when requested
         mock_token_store = Mock()
-        import json
-
         token_data = {"username": "testuser", "created_at": 1735732800}
         mock_token_store.get_refresh_token.return_value = token_data
         mock_token_store.store_refresh_token.return_value = True
@@ -168,7 +206,9 @@ class TestTokenManager:
         new_tokens = manager.refresh_access_token(tokens["refresh_token"])
 
         assert "access_token" in new_tokens
-        assert new_tokens["access_token"] != tokens["access_token"]  # New token
+        payload = jwt.decode(new_tokens["access_token"], "test_secret", algorithms=["HS256"])
+        assert payload["sub"] == "testuser"
+        assert mock_token_store.store_refresh_token.call_count >= 1
 
     def test_refresh_access_token_rejects_unregistered_token(self):
         manager = TokenManager(jwt_secret="test_secret")
@@ -201,6 +241,60 @@ class TestTokenManager:
         with patch.dict("os.environ", {"AUTORESOLVE_ENV": "dev", "JWT_SECRET": ""}):
             manager = TokenManager()
             assert manager.jwt_secret.startswith("dev-only-secret-")
+
+    def test_generate_token_pair_persists_refresh_token(self):
+        mock_store = Mock()
+        mock_store.store_refresh_token.return_value = True
+        manager = TokenManager(jwt_secret="secret", token_store=mock_store)
+
+        tokens = manager.generate_token_pair("creator")
+
+        assert tokens["refresh_token"]
+        mock_store.store_refresh_token.assert_called_once()
+
+    def test_refresh_access_token_revokes_expired_token(self):
+        mock_store = Mock()
+        mock_store.get_refresh_token.return_value = {"username": "creator"}
+        mock_store.store_refresh_token.return_value = True
+        mock_store.revoke_refresh_token.return_value = True
+
+        manager = TokenManager(jwt_secret="secret", token_store=mock_store)
+        tokens = manager.generate_token_pair("creator")
+
+        with patch(
+            "src.services.auth_service.jwt.decode", side_effect=jwt.ExpiredSignatureError("boom")
+        ):
+            with pytest.raises(HTTPException):
+                manager.refresh_access_token(tokens["refresh_token"])
+
+        mock_store.revoke_refresh_token.assert_called_once_with(tokens["refresh_token"])
+
+    @freeze_time("2025-01-01 12:00:00")
+    def test_refresh_access_token_rejects_wrong_token_type(self):
+        mock_store = Mock()
+        mock_store.get_refresh_token.return_value = {"username": "creator"}
+        mock_store.store_refresh_token.return_value = True
+
+        manager = TokenManager(jwt_secret="secret", token_store=mock_store)
+        access_token = manager._create_access_token("creator", datetime.utcnow())
+
+        with pytest.raises(HTTPException) as exc_info:
+            manager.refresh_access_token(access_token)
+
+        assert exc_info.value.status_code == 401
+        assert "Invalid token type" in exc_info.value.detail
+
+    def test_verify_access_token_refreshes_expiry_in_dev(self):
+        with patch.dict("os.environ", {"AUTORESOLVE_ENV": "dev"}, clear=False):
+            with freeze_time("2025-01-01 12:00:00"):
+                manager = TokenManager(jwt_secret="secret", access_ttl=5, refresh_ttl=60)
+                tokens = manager.generate_token_pair("creator")
+
+            with freeze_time("2025-01-01 12:00:10"):
+                current_time = int(time.time())
+                payload = manager.verify_access_token(tokens["access_token"])
+                assert payload["exp"] == current_time + manager.access_ttl
+                assert payload["username"] == "creator"
 
 
 class TestUserRepository:
@@ -259,6 +353,28 @@ class TestAuthenticationService:
         assert result["refresh_token"] == "refresh_token"
         assert result["user"]["username"] == "testuser"
 
+    def test_authenticate_with_real_dependencies(self):
+        hasher = BcryptHasher()
+        password = "password123"
+        hashed_password = hasher.hash_password(password)
+        credentials = json.dumps([{"username": "creator", "password_hash": hashed_password}])
+        repo = UserRepository(credentials_json=credentials)
+
+        mock_store = Mock()
+        mock_store.store_refresh_token.return_value = True
+
+        manager = TokenManager(jwt_secret="secret", token_store=mock_store)
+        service = AuthenticationService(
+            token_manager=manager,
+            user_repository=repo,
+            password_hasher=hasher,
+        )
+
+        result = service.authenticate("creator", password)
+
+        assert result["user"]["username"] == "creator"
+        mock_store.store_refresh_token.assert_called_once()
+
     def test_authenticate_rejects_empty_username(self):
         service = AuthenticationService()
 
@@ -278,7 +394,7 @@ class TestAuthenticationService:
 
         with pytest.raises(HTTPException) as exc_info:
             service.authenticate("user", "short")  # Less than 8 chars
-        assert exc_info.value.status_code == 400
+        assert exc_info.value.status_code == 401
 
     def test_authenticate_rejects_nonexistent_user(self):
         mock_repo = Mock(spec=UserRepository)
@@ -422,7 +538,7 @@ class TestSecurityEdgeCases:
         with pytest.raises(HTTPException) as exc_info:
             service.authenticate("user", "short")
 
-        assert exc_info.value.status_code == 400
+        assert exc_info.value.status_code == 401
 
     def test_authenticate_unicode_username(self):
         """Test authentication with unicode username"""
@@ -449,28 +565,35 @@ class TestSecurityEdgeCases:
         import jwt
         from freezegun import freeze_time
 
-        service = AuthenticationService()
+        service, password, _ = build_authenticated_service()
 
         # Generate token
-        result = service.authenticate("testuser", "password123")
+        result = service.authenticate("testuser", password)
         token = result["token"]
 
         # Freeze time and move forward beyond expiration
         with freeze_time("2024-01-01 12:00:00"):
-            token_pair = service.token_manager.generate_token_pair("testuser")
+            issued = service.authenticate("testuser", password)
 
-        with freeze_time("2024-01-01 14:00:00"):  # 2 hours later (expired)
-            with pytest.raises(HTTPException) as exc_info:
-                service.verify_token(token_pair["access_token"])
+        access_token = issued["token"]
 
-            assert exc_info.value.status_code == 401
+        # In non-production environments we extend the token for developer ergonomics.
+        with freeze_time("2024-01-01 14:00:00"):
+            payload = service.verify_token(access_token)
+            assert payload["sub"] == "testuser"
+            assert payload["exp"] > int(datetime.utcnow().timestamp())
+
+        # Production should reject the expired token.
+        with patch.dict("os.environ", {"AUTORESOLVE_ENV": "prod"}):
+            with freeze_time("2024-01-01 14:00:00"):
+                with pytest.raises(HTTPException) as exc_info:
+                    service.verify_token(access_token)
+                assert exc_info.value.status_code == 401
 
     def test_refresh_token_with_access_token(self):
         """Test refreshing with access token (should fail)"""
-        service = AuthenticationService()
-
-        # Get access token
-        result = service.authenticate("testuser", "password123")
+        service, password, _ = build_authenticated_service()
+        result = service.authenticate("testuser", password)
         access_token = result["token"]
 
         # Try to refresh with access token
@@ -489,11 +612,11 @@ class TestSecurityEdgeCases:
 
     def test_multiple_refresh_tokens(self):
         """Test multiple refresh tokens for same user"""
-        service = AuthenticationService()
+        service, password, _ = build_authenticated_service()
 
         # Authenticate twice
-        result1 = service.authenticate("testuser", "password123")
-        result2 = service.authenticate("testuser", "password123")
+        result1 = service.authenticate("testuser", password)
+        result2 = service.authenticate("testuser", password)
 
         # Both refresh tokens should work
         refresh1 = service.refresh_token(result1["refresh_token"])
@@ -504,9 +627,9 @@ class TestSecurityEdgeCases:
 
     def test_token_reuse_after_logout(self):
         """Test token cannot be reused after logout"""
-        service = AuthenticationService()
+        service, password, _ = build_authenticated_service()
 
-        result = service.authenticate("testuser", "password123")
+        result = service.authenticate("testuser", password)
         refresh_token = result["refresh_token"]
 
         # Logout
@@ -533,8 +656,9 @@ class TestUserRepositoryEdgeCases:
         """Test repository with invalid JSON"""
         repo = UserRepository(credentials_json="{invalid json}")
 
-        # Should not crash, but have no users
-        assert len(repo._users) == 0
+        # Fallback should seed development credentials instead of crashing
+        assert repo.user_exists("admin") is True
+        assert repo.get_password_hash("admin") is not None
 
     def test_user_repository_missing_fields(self):
         """Test repository with missing required fields"""

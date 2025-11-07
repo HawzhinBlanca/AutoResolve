@@ -3,6 +3,7 @@ Integration test for ExportService
 Tests EDL and FCPXML export with live backend
 """
 
+import asyncio
 import os
 from pathlib import Path
 
@@ -42,16 +43,21 @@ class TestExportIntegration:
 
         # Create mock task
         task_id = "integration_test_edl"
-        backend.state.tasks[task_id] = {
-            "status": "completed",
-            "result": {
-                "timeline_data": [
-                    {"start": 0.0, "end": 5.0, "duration": 5.0},
-                    {"start": 5.0, "end": 10.0, "duration": 5.0},
-                ],
-                "fps": 30,
-            },
-        }
+        asyncio.run(
+            backend.state.tasks.create(
+                task_id,
+                {
+                    "status": "completed",
+                    "result": {
+                        "timeline_data": [
+                            {"start": 0.0, "end": 5.0, "duration": 5.0},
+                            {"start": 5.0, "end": 10.0, "duration": 5.0},
+                        ],
+                        "fps": 30,
+                    },
+                },
+            )
+        )
 
         # Call export endpoint
         response = requests.post(
@@ -79,7 +85,7 @@ class TestExportIntegration:
 
         # Cleanup
         export_path.unlink()
-        del backend.state.tasks[task_id]
+        asyncio.run(backend.state.tasks.delete(task_id))
 
     def test_fcpxml_export_creates_valid_file(self):
         """Test FCPXML export via ExportService"""
@@ -92,15 +98,20 @@ class TestExportIntegration:
         import backend_service_final as backend
 
         task_id = "integration_test_fcpxml"
-        backend.state.tasks[task_id] = {
-            "status": "completed",
-            "result": {
-                "timeline_data": [
-                    {"start": 0.0, "end": 3.0, "duration": 3.0},
-                ],
-                "fps": 24,
-            },
-        }
+        asyncio.run(
+            backend.state.tasks.create(
+                task_id,
+                {
+                    "status": "completed",
+                    "result": {
+                        "timeline_data": [
+                            {"start": 0.0, "end": 3.0, "duration": 3.0},
+                        ],
+                        "fps": 24,
+                    },
+                },
+            )
+        )
 
         # Call export endpoint
         response = requests.post(
@@ -126,7 +137,7 @@ class TestExportIntegration:
 
         # Cleanup
         export_path.unlink()
-        del backend.state.tasks[task_id]
+        asyncio.run(backend.state.tasks.delete(task_id))
 
 
 if __name__ == "__main__":

@@ -18,7 +18,6 @@ import logging
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
 from typing import Any, Dict, Optional, Set
 
 logger = logging.getLogger(__name__)
@@ -210,6 +209,11 @@ class LRUTaskManager:
             task.last_update = time.time()
             self._tasks.move_to_end(task_id)  # Mark as recently used
             return True
+
+    async def remove_task(self, task_id: str) -> bool:
+        """Remove a task from the manager."""
+        async with self._lock:
+            return self._tasks.pop(task_id, None) is not None
 
     async def cleanup_old_tasks(self) -> int:
         """Remove tasks older than TTL"""

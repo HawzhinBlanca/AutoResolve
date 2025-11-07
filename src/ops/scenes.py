@@ -23,44 +23,48 @@ def detect_scenes_from_video(video_path: str, threshold: float = 0.25) -> list[f
         logger.error(f"Failed to open video file: {video_path}")
         return []
 
-    fps = cap.get(cv2.CAP_PROP_FPS)
-    if fps == 0:
-        logger.warning("Video FPS is 0, cannot calculate cut timestamps.")
-        return []
+    try:
+        fps = cap.get(cv2.CAP_PROP_FPS)
+        if fps == 0:
+            logger.warning("Video FPS is 0, cannot calculate cut timestamps.")
+            return []
 
-    prev_hist = None
-    cuts = []
-    frame_count = 0
+        prev_hist = None
+        cuts = []
+        frame_count = 0
 
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
+        while True:
+            ret, frame = cap.read()
+            if not ret:
+                break
 
-        frame_count += 1
-        # Process 1 frame per second as per blueprint
-        if frame_count % int(fps) != 0:
-            continue
+            frame_count += 1
+            # Process 1 frame per second as per blueprint
+            if frame_count % int(fps) != 0:
+                continue
 
-        # Convert to RGB and calculate histogram
-        frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        hist = cv2.calcHist([frame_rgb], [0, 1, 2], None, [32, 32, 32], [0, 256, 0, 256, 0, 256])
-        cv2.normalize(hist, hist)
-        hist = hist.flatten()
+            # Convert to RGB and calculate histogram
+            frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            hist = cv2.calcHist(
+                [frame_rgb], [0, 1, 2], None, [32, 32, 32], [0, 256, 0, 256, 0, 256]
+            )
+            cv2.normalize(hist, hist)
+            hist = hist.flatten()
 
-        if prev_hist is not None:
-            # Calculate L1 distance
-            diff = cv2.compareHist(
-                prev_hist, hist, cv2.HISTCMP_BHATTACHARYYA
-            )  # Using Bhattacharyya distance as a robust metric
-            l1_dist = np.linalg.norm(prev_hist - hist, ord=1) / 2  # Normalized L1 distance
+            if prev_hist is not None:
+                # Calculate L1 distance
+                diff = cv2.compareHist(
+                    prev_hist, hist, cv2.HISTCMP_BHATTACHARYYA
+                )  # Using Bhattacharyya distance as a robust metric
+                l1_dist = np.linalg.norm(prev_hist - hist, ord=1) / 2  # Normalized L1 distance
 
-            if l1_dist > threshold:
-                timestamp = frame_count / fps
-                cuts.append(timestamp)
-                logger.info(f"Scene cut detected at {timestamp:.2f}s (L1 diff: {l1_dist:.2f})")
+                if l1_dist > threshold:
+                    timestamp = frame_count / fps
+                    cuts.append(timestamp)
+                    logger.info(f"Scene cut detected at {timestamp:.2f}s (L1 diff: {l1_dist:.2f})")
 
-        prev_hist = hist
+            prev_hist = hist
 
-    cap.release()
-    return cuts
+        return cuts
+    finally:
+        cap.release()

@@ -5,9 +5,12 @@ Tests rate limiting, backends, strategies, and concurrent access
 NOTE: Isolated from native dependencies to prevent segfaults.
 """
 
+import builtins
+import logging
 import sys
 import threading
 import time
+import types
 from unittest.mock import MagicMock, Mock, patch
 
 import pytest
@@ -190,6 +193,142 @@ class TestRateLimiter:
 
         # Some requests should fail (limit is 10)
         assert len(errors) <= 20
+
+    def test_auth_login_strategy_enforces_limit(self):
+        """Ensure the default auth_login strategy locks out after configured attempts."""
+        limiter = RateLimiter()
+        limit = limiter._strategies["auth_login"].limit
+
+        for _ in range(limit):
+            limiter.check_rate_limit("login-client", "auth_login")
+
+        with pytest.raises(HTTPException) as exc_info:
+            limiter.check_rate_limit("login-client", "auth_login")
+
+        assert exc_info.value.status_code == 429
+
+    def test_auth_login_lockout_resets_after_window(self, monkeypatch):
+        """Lockout should clear once the rate-limit window has elapsed."""
+        backend = InMemoryRateLimitBackend()
+        limiter = RateLimiter(backend=backend)
+        strategy = limiter._strategies["auth_login"]
+        base_time = 1_720_000_000
+
+        monkeypatch.setattr("src.services.rate_limit_service.time.time", lambda: base_time)
+        for _ in range(strategy.limit):
+            limiter.check_rate_limit("lock-client", "auth_login")
+
+        with pytest.raises(HTTPException):
+            limiter.check_rate_limit("lock-client", "auth_login")
+
+        # Advance beyond the cleanup window and allow another login.
+        monkeypatch.setattr(
+            "src.services.rate_limit_service.time.time",
+            lambda: base_time + strategy.window_seconds + 120,
+        )
+        limiter.check_rate_limit("lock-client", "auth_login")
+
+    def test_custom_window_rollover_clears_old_bucket(self, monkeypatch):
+        """Custom strategies should allow traffic once a new time bucket starts."""
+        backend = InMemoryRateLimitBackend()
+        limiter = RateLimiter(backend=backend)
+        limiter.register_strategy("burst", limit=2, window_seconds=30)
+
+        base_time = 1_750_000_000
+        monkeypatch.setattr("src.services.rate_limit_service.time.time", lambda: base_time)
+        limiter.check_rate_limit("client", "burst")
+        limiter.check_rate_limit("client", "burst")
+
+        with pytest.raises(HTTPException):
+            limiter.check_rate_limit("client", "burst")
+
+        # Advance to next bucket; limiter should treat this as fresh allowance.
+        monkeypatch.setattr("src.services.rate_limit_service.time.time", lambda: base_time + 31)
+        limiter.check_rate_limit("client", "burst")
+        new_bucket = int((base_time + 31) // 30)
+        assert backend.get_count(f"burst:client:{new_bucket}") == 1
+
+    def test_mixed_clients_receive_isolated_limits(self, monkeypatch):
+        """One client's exhaustion must not impact another client's quota."""
+        backend = InMemoryRateLimitBackend()
+        limiter = RateLimiter(backend=backend)
+        limiter.register_strategy("tight", limit=2)
+
+        base_time = 1_760_000_000
+        monkeypatch.setattr("src.services.rate_limit_service.time.time", lambda: base_time)
+
+        limiter.check_rate_limit("client-a", "tight")
+        limiter.check_rate_limit("client-a", "tight")
+
+        with pytest.raises(HTTPException):
+            limiter.check_rate_limit("client-a", "tight")
+
+        # Separate client should still have full allowance.
+        limiter.check_rate_limit("client-b", "tight")
+        bucket_minute = int(base_time // 60)
+        assert backend.get_count(f"tight:client-b:{bucket_minute}") == 1
+
+    def test_get_client_id_prefers_slowapi(self, monkeypatch):
+        """If slowapi is available we defer to it for remote address resolution."""
+        limiter = RateLimiter()
+
+        slowapi_module = types.ModuleType("slowapi")
+        slowapi_util = types.ModuleType("slowapi.util")
+        slowapi_util.get_remote_address = lambda request: "slowapi-client"
+        slowapi_module.util = slowapi_util
+
+        monkeypatch.setitem(sys.modules, "slowapi", slowapi_module)
+        monkeypatch.setitem(sys.modules, "slowapi.util", slowapi_util)
+
+        request = MagicMock()
+        request.client = MagicMock(host="ignored")
+
+        assert limiter.get_client_id(request) == "slowapi-client"
+
+    def test_get_client_id_falls_back_to_request_client(self, monkeypatch):
+        """Without slowapi we should fall back to the request client's host."""
+        limiter = RateLimiter()
+
+        monkeypatch.delitem(sys.modules, "slowapi", raising=False)
+        monkeypatch.delitem(sys.modules, "slowapi.util", raising=False)
+
+        original_import = builtins.__import__
+
+        def fake_import(name, globals=None, locals=None, fromlist=(), level=0):
+            if name.startswith("slowapi"):
+                raise ModuleNotFoundError("slowapi missing")
+            return original_import(name, globals, locals, fromlist, level)
+
+        monkeypatch.setattr(builtins, "__import__", fake_import)
+
+        request = MagicMock()
+        request.client = MagicMock(host="10.0.0.5")
+
+        assert limiter.get_client_id(request) == "10.0.0.5"
+
+    def test_get_client_id_returns_unknown_without_fallback(self, monkeypatch, caplog):
+        """Gracefully degrade when no request client information is available."""
+        limiter = RateLimiter()
+
+        monkeypatch.delitem(sys.modules, "slowapi", raising=False)
+        monkeypatch.delitem(sys.modules, "slowapi.util", raising=False)
+
+        original_import = builtins.__import__
+
+        def fake_import(name, globals=None, locals=None, fromlist=(), level=0):
+            if name.startswith("slowapi"):
+                raise ModuleNotFoundError("slowapi missing")
+            return original_import(name, globals, locals, fromlist, level)
+
+        monkeypatch.setattr(builtins, "__import__", fake_import)
+
+        request = MagicMock()
+        request.client = None
+
+        caplog.set_level(logging.WARNING)
+
+        assert limiter.get_client_id(request) == "unknown"
+        assert "Could not determine client ID" in caplog.text
 
 
 class TestGlobalRateLimiter:

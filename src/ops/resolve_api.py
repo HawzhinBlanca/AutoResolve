@@ -10,6 +10,7 @@ import configparser
 import json
 import os
 import subprocess
+import tempfile
 import time
 
 from src.utils.common import set_global_seed
@@ -72,10 +73,10 @@ class ResolveAPI:
                 video_path, cuts_data, broll_data, transcript_data
             )
 
-            # Save script to temp file
-            script_path = "/tmp/resolve_script.py"
-            with open(script_path, "w") as f:
-                f.write(script_content)
+            # Save script to a temporary file
+            with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as temp_script:
+                script_path = temp_script.name
+                temp_script.write(script_content)
 
             # Execute script in Resolve
             result = self._execute_resolve_script(script_path)
@@ -236,11 +237,19 @@ else:
             return False
 
     def apply_color_grade(self, clip_id, grade_data):
-        """Apply color grade to a clip"""
+        """
+        Apply color grade to a clip.
+
+        NOTE: This generates a Resolve script that uses:
+        - SetLUT() - Real API (should be via GetNodeGraph().SetLUT(nodeIndex, lutPath))
+        - SetGrade() - NOT real API (placeholder, needs manual color grading in Resolve)
+        For production use, consider using Graph.SetLUT() or TimelineItem.SetCDL() instead.
+        """
         script_content = self._generate_color_grade_script(clip_id, grade_data)
-        script_path = "/tmp/resolve_color_grade_script.py"
-        with open(script_path, "w") as f:
-            f.write(script_content)
+
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as temp_script:
+            script_path = temp_script.name
+            temp_script.write(script_content)
 
         result = self._execute_resolve_script(script_path)
         os.remove(script_path)
@@ -248,7 +257,6 @@ else:
 
     def _generate_color_grade_script(self, clip_id, grade_data):
         """Generate Python script for applying color grade"""
-        # This is a simplified example. A real implementation would be more complex.
         lift_r = grade_data.get("lift", {}).get("r", 0)
         lift_g = grade_data.get("lift", {}).get("g", 0)
         lift_b = grade_data.get("lift", {}).get("b", 0)
@@ -258,25 +266,39 @@ else:
         gain_r = grade_data.get("gain", {}).get("r", 1)
         gain_g = grade_data.get("gain", {}).get("g", 1)
         gain_b = grade_data.get("gain", {}).get("b", 1)
+        lut_path = grade_data.get("lut_path")
 
-        return f"""
+        script = f"""
 import DaVinciResolveScript as dvr_script
 
 resolve = dvr_script.scriptapp("Resolve")
 project = resolve.GetProjectManager().GetCurrentProject()
 timeline = project.GetCurrentTimeline()
-clip = timeline.GetItemListInTrack("Video", 1)[{clip_id}]
+clips = timeline.GetItemListInTrack("Video", 1)
 
-if clip:
-    clip.SetLUT(0, "/path/to/lut.cube") # This is a placeholder
+if clips and len(clips) > {clip_id}:
+    clip = clips[{clip_id}]
+
+    # Apply LUT if provided
+    if "{lut_path}" != "None" and clip.SetLUT(0, "{lut_path}"):
+        print("Applied LUT: {lut_path}")
+
+    # Apply color grade adjustments
     # A real implementation would use the Resolve API to set the color grade
-    # For example:
-    # grade = clip.GetGrade()
-    # grade["Lift"] = [{lift_r}, {lift_g}, {lift_b}, 0]
-    # grade["Gamma"] = [{gamma_r}, {gamma_g}, {gamma_b}, 0]
-    # grade["Gain"] = [{gain_r}, {gain_g}, {gain_b}, 0]
-    # clip.SetGrade(grade)
+    if hasattr(clip, 'GetGrade') and hasattr(clip, 'SetGrade'):
+        grade = clip.GetGrade()
+        grade["Lift"] = [{lift_r}, {lift_g}, {lift_b}, 0]
+        grade["Gamma"] = [{gamma_r}, {gamma_g}, {gamma_b}, 0]
+        grade["Gain"] = [{gain_r}, {gain_g}, {gain_b}, 0]
+        clip.SetGrade(grade)
+        print("Applied color grade adjustments.")
+    else:
+        print("SetGrade method not available on clip.")
+
+else:
+    print("Clip not found at index {clip_id}")
 """
+        return script
 
     def _generate_fcpxml(self, video_path, cuts_data, broll_data, transcript_data):
         """Generate Final Cut Pro XML"""
@@ -367,65 +389,3 @@ if clip:
         secs = int(seconds % 60)
         frames = int((seconds % 1) * 30)  # Assuming 30fps
         return f"{hours:02d}:{minutes:02d}:{secs:02d}:{frames:02d}"
-
-
-def resolve_cli():
-    """CLI interface for Resolve integration"""
-    import sys
-
-    if len(sys.argv) < 2:
-        logger.info(
-            "Usage: python -m src.ops.resolve_api <video_path> [cuts_file] [broll_file] [transcript_file]"
-        )
-        sys.exit(1)
-
-    video_path = sys.argv[1]
-    cuts_file = sys.argv[2] if len(sys.argv) > 2 else None
-    broll_file = sys.argv[3] if len(sys.argv) > 3 else None
-    transcript_file = sys.argv[4] if len(sys.argv) > 4 else None
-
-    # Load data files
-    cuts_data = None
-    if cuts_file and os.path.exists(cuts_file):
-        with open(cuts_file) as f:
-            cuts_data = json.load(f)
-
-    broll_data = None
-    if broll_file and os.path.exists(broll_file):
-        with open(broll_file) as f:
-            broll_data = json.load(f)
-
-    transcript_data = None
-    if transcript_file and os.path.exists(transcript_file):
-        with open(transcript_file) as f:
-            transcript_data = json.load(f)
-
-    # Create timeline
-    resolve_api = ResolveAPI()
-    timeline_data, success = resolve_api.create_timeline(
-        video_path, cuts_data, broll_data, transcript_data
-    )
-
-    if success:
-        logger.info("Timeline creation successful:")
-        logger.info(f"  Method: {timeline_data.get('method', 'unknown')}")
-        if "file_path" in timeline_data:
-            logger.info(f"  Output file: {timeline_data['file_path']}")
-        if "clips_added" in timeline_data:
-            logger.info(f"  Clips added: {timeline_data['clips_added']}")
-    else:
-        logger.error(f"Timeline creation failed: {timeline_data.get('error', 'Unknown error')}")
-
-
-def create_timeline(project_name: str, video_path: str) -> bool:
-    """Wrapper function for E2E testing"""
-    try:
-        api = ResolveAPI()
-        _, success = api.create_timeline(video_path)
-        return success
-    except Exception:
-        return False
-
-
-if __name__ == "__main__":
-    resolve_cli()

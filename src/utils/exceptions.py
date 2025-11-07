@@ -1,111 +1,72 @@
 """
-Standardized exception handling for AutoResolve
-Blueprint.md compliant error hierarchy
+Compatibility layer for legacy exception imports.
+
+Historically, exception types lived under ``src.utils.exceptions``.
+The canonical implementations now live in ``src.backend.errors``.
+This module re-exports those classes and keeps the ``handle_errors``
+decorator aligned with the centralized error handler.
 """
 
+from __future__ import annotations
+
+import functools
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Awaitable, Callable, Dict, Optional, TypeVar, cast
 
 from fastapi import HTTPException
 
+from src.backend.errors import AutoResolveException, ErrorCategory
+
 logger = logging.getLogger(__name__)
 
-
-class AutoResolveError(Exception):
-    """Base exception for all AutoResolve errors"""
-
-    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
-        self.message = message
-        self.details = details or {}
-        super().__init__(self.message)
-
-    def to_http_exception(self, status_code: int = 500) -> HTTPException:
-        """Convert to FastAPI HTTPException"""
-        return HTTPException(
-            status_code=status_code,
-            detail={
-                "error": self.__class__.__name__,
-                "message": self.message,
-                "details": self.details,
-            },
-        )
+AutoResolveError = AutoResolveException
+BackendError = AutoResolveException  # Compatibility alias
 
 
-class ValidationError(AutoResolveError):
-    """Input validation errors"""
-
-    pass
-
-
-class SecurityError(AutoResolveError):
-    """Security-related errors"""
+class SecurityError(AutoResolveException):
+    """Compatibility wrapper that maps to the centralized error hierarchy."""
 
     def __init__(
         self, message: str = "Security violation detected", details: Optional[Dict[str, Any]] = None
     ):
-        # Don't expose sensitive details in production
-        safe_message = "Security check failed" if details else message
-        super().__init__(safe_message, details)
-        # Log full details securely
-        logger.error(f"Security error: {message} - Details: {details}")
+        safe_details = details or {}
+        super().__init__(
+            message="Security check failed" if safe_details else message,
+            category=ErrorCategory.AUTHORIZATION,
+            details=safe_details,
+            status_code=403,
+        )
+        if safe_details:
+            logger.error("Security error: %s - details: %s", message, safe_details)
 
 
-class ProcessingError(AutoResolveError):
-    """Video processing errors"""
-
-    pass
+_AsyncCallable = TypeVar("_AsyncCallable", bound=Callable[..., Awaitable[Any]])
 
 
-class BackendError(AutoResolveError):
-    """Backend service errors"""
+def handle_errors(default_status: int = 500) -> Callable[[_AsyncCallable], _AsyncCallable]:
+    """
+    Decorator for consistent error handling that delegates to ErrorHandler.
 
-    pass
+    Routes that previously relied on the legacy decorator can keep using it
+    while responses are now shaped by ``backend.errors``.
+    """
 
-
-class RateLimitError(AutoResolveError):
-    """Rate limiting errors"""
-
-    def __init__(self, retry_after: Optional[int] = None):
-        message = "Rate limit exceeded"
-        details = {"retry_after": retry_after} if retry_after else {}
-        super().__init__(message, details)
-
-
-class AuthenticationError(AutoResolveError):
-    """Authentication failures"""
-
-    def __init__(self, message: str = "Authentication failed"):
-        # Never expose auth details
-        super().__init__("Authentication failed", {})
-        logger.warning(f"Auth error: {message}")
-
-
-class AuthorizationError(AutoResolveError):
-    """Authorization failures"""
-
-    def __init__(self, resource: Optional[str] = None):
-        message = "Access denied"
-        details = {"resource": resource} if resource else {}
-        super().__init__(message, details)
-
-
-# Error handler decorator
-def handle_errors(default_status: int = 500):
-    """Decorator for consistent error handling"""
-
-    def decorator(func):
-        async def wrapper(*args, **kwargs):
+    def decorator(func: _AsyncCallable) -> _AsyncCallable:
+        @functools.wraps(func)
+        async def wrapper(*args: Any, **kwargs: Any) -> Any:
             try:
                 return await func(*args, **kwargs)
-            except AutoResolveError as e:
-                raise e.to_http_exception(default_status)
+            except AutoResolveException as exc:
+                raise exc.to_http_exception()
             except HTTPException:
                 raise
-            except Exception as e:
-                logger.error(f"Unexpected error in {func.__name__}: {e}", exc_info=True)
-                raise HTTPException(status_code=500, detail="An unexpected error occurred")
+            except Exception as exc:  # pragma: no cover - defensive guard
+                logger.error("Unexpected error in %s: %s", func.__name__, exc, exc_info=True)
+                raise HTTPException(
+                    status_code=default_status,
+                    detail="An unexpected error occurred",
+                )
 
-        wrapper.__name__ = func.__name__
-        return wrapper
+        return cast(_AsyncCallable, wrapper)
 
     return decorator

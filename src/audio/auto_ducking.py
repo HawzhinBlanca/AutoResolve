@@ -4,16 +4,13 @@ Automatic Audio Ducking System
 Intelligent ducking with speech detection and music analysis
 """
 
-import json
 import logging
 from dataclasses import dataclass
 from enum import Enum
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 import librosa
 import numpy as np
-import soundfile as sf
 from scipy import signal
 
 logger = logging.getLogger(__name__)
@@ -287,7 +284,7 @@ class DuckingProcessor:
         return target_audio * envelope
 
     def adaptive_ducking(
-        self, music: np.ndarray, dialogue: np.ndarray, target_loudness_lufs: float = -23.0
+        self, music: np.ndarray, dialogue: np.ndarray
     ) -> Tuple[np.ndarray, np.ndarray]:
         """Adaptive ducking based on content analysis"""
         # Analyze dialogue
@@ -785,32 +782,3 @@ class EnhancedAutoDucking(AutoDuckingSystem):
             logger.error(f"Crossfade failed: {e}")
             # Simple concatenation fallback
             return np.concatenate([track1, track2])
-
-
-# Example usage
-if __name__ == "__main__":
-    # Create system
-    ducking_system = EnhancedAutoDucking()
-
-    # Create test signals
-    sample_rate = 48000
-    duration = 5.0
-    samples = int(duration * sample_rate)
-
-    # Dialogue (sine wave bursts)
-    t = np.linspace(0, duration, samples)
-    dialogue = np.zeros(samples)
-    for i in range(5):
-        start = int(i * sample_rate)
-        end = int((i + 0.5) * sample_rate)
-        dialogue[start:end] = np.sin(2 * np.pi * 440 * t[start:end])
-
-    # Music (continuous tone)
-    music = 0.5 * np.sin(2 * np.pi * 220 * t)
-
-    # Apply enhanced ducking
-    music_ducked = ducking_system.beat_aware_ducking(dialogue, music)
-
-    print(f"✅ Enhanced audio ducking applied")
-    print(f"  Original music level: {np.sqrt(np.mean(music**2)):.3f}")
-    print(f"  Ducked music level: {np.sqrt(np.mean(music_ducked**2)):.3f}")

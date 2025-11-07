@@ -5,22 +5,17 @@ Extensible plugin framework for AutoResolve with hot-reloading and sandboxing
 """
 
 import ast
-import hashlib
 import importlib
 import importlib.util
 import inspect
 import json
 import logging
-import os
-import subprocess
-import sys
-import threading
+import shutil
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Type, Union
+from typing import Any, Dict, List, Optional, Tuple, Type
 
 import yaml
 from watchdog.events import FileSystemEventHandler

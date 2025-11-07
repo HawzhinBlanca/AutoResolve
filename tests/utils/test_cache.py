@@ -8,7 +8,15 @@ from unittest.mock import mock_open, patch
 import numpy as np
 import pytest
 
-from src.utils.cache import key, load, save, sha256_str
+from src.utils.cache import (
+    CACHE_NPZ_ARRAY_KEY,
+    CacheKeyBuilder,
+    EmbeddingCacheRepository,
+    key,
+    load,
+    save,
+    sha256_str,
+)
 
 
 class TestSha256Str:
@@ -82,6 +90,32 @@ class TestKey:
         assert len(k) == 64
 
 
+def test_cache_key_builder_round_trip():
+    builder = (
+        CacheKeyBuilder()
+        .add_video_path("/video.mp4")
+        .add_frames_per_second(24.0)
+        .add_window_size(32)
+        .add_crop_params({"x": 0, "y": 0, "w": 1280, "h": 720})
+        .add_strategy("heuristic")
+        .add_model_tag("model-v1")
+        .add_weights_hash("deadbeef")
+    )
+
+    manual_key = builder.build()
+    helper_key = key(
+        "/video.mp4",
+        24.0,
+        32,
+        {"x": 0, "y": 0, "w": 1280, "h": 720},
+        "heuristic",
+        "model-v1",
+        "deadbeef",
+    )
+
+    assert manual_key == helper_key
+
+
 class TestSave:
     """Test save function"""
 
@@ -129,7 +163,8 @@ class TestSave:
         save(str(cache_dir), "nested_key", segments, meta)
 
         json_file = cache_dir / "nested_key.json"
-        loaded_meta = json.load(open(json_file))
+        with open(json_file) as handle:
+            loaded_meta = json.load(handle)
 
         assert loaded_meta["config"]["nested"]["deep"] == "value"
 
@@ -229,6 +264,17 @@ class TestLoad:
         assert loaded_segments == []
         assert loaded_meta["model"] == "test"
 
+
+def test_embedding_repository_exists_requires_metadata(tmp_path):
+    cache_dir = tmp_path / "cache"
+    repo = EmbeddingCacheRepository(str(cache_dir))
+
+    repo.save("entry", np.array([[1, 2, 3]]), {"foo": "bar"})
+    assert repo.exists("entry") is True
+
+    repo._get_json_path("entry").unlink()
+    assert repo.exists("entry") is False
+
     def test_load_complex_numpy_arrays(self, tmp_path):
         """Test loading complex numpy arrays"""
         cache_dir = tmp_path / "cache"
@@ -284,6 +330,66 @@ class TestCacheEdgeCases:
         loaded_segments, loaded_meta = load(str(cache_dir), "unicode_key")
 
         assert loaded_meta["title"] == "测试视频 🎬"
+
+
+class TestCacheKeyBuilder:
+    """Direct tests for CacheKeyBuilder semantics."""
+
+    def test_builder_produces_stable_hash(self):
+        builder = CacheKeyBuilder()
+        key1 = (
+            builder.add_video_path("/video.mp4")
+            .add_frames_per_second(23.976)
+            .add_window_size(16)
+            .add_strategy("temporal")
+            .add_model_tag("vjepa")
+            .add_weights_hash("abc123")
+            .build()
+        )
+
+        key2 = (
+            CacheKeyBuilder()
+            .add_video_path("/video.mp4")
+            .add_frames_per_second(23.976)
+            .add_window_size(16)
+            .add_strategy("temporal")
+            .add_model_tag("vjepa")
+            .add_weights_hash("abc123")
+            .build()
+        )
+
+        assert key1 == key2
+        assert len(key1) == 64
+
+    def test_builder_handles_optional_components(self):
+        key1 = CacheKeyBuilder().add_video_path("clip.mov").build()
+        key2 = CacheKeyBuilder().add_video_path("clip.mov").add_crop_params(None).build()
+
+        assert key1 != key2  # Explicit None still influences hash material
+
+
+class TestEmbeddingCacheRepository:
+    """Validate repository persistence behaviour."""
+
+    def test_repository_roundtrip(self, tmp_path):
+        repo = EmbeddingCacheRepository(cache_directory=str(tmp_path))
+        segments = np.array([[1.0, 2.0], [3.0, 4.0]], dtype=np.float32)
+        metadata = {"version": 1, "notes": "sample"}
+
+        repo.save("test_key", segments, metadata)
+
+        assert repo.exists("test_key") is True
+        loaded_segments, loaded_metadata = repo.load("test_key")
+        assert loaded_segments == segments.tolist()
+        assert loaded_metadata == metadata
+
+        npz_path = tmp_path / "test_key.npz"
+        with np.load(npz_path, allow_pickle=True) as npz_file:
+            assert CACHE_NPZ_ARRAY_KEY in npz_file
+
+    def test_repository_missing_entry(self, tmp_path):
+        repo = EmbeddingCacheRepository(cache_directory=str(tmp_path))
+        assert repo.load("missing_key") is None
 
 
 pytestmark = pytest.mark.unit

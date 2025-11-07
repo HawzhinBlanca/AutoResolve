@@ -81,14 +81,21 @@ class TimelineManager:
     - Thread-safe operations
     """
 
-    def __init__(self, db_connection: Optional[DatabaseConnection] = None):
+    def __init__(
+        self,
+        db_connection: Optional[DatabaseConnection] = None,
+        *,
+        db: Optional[DatabaseConnection] = None,
+    ):
         """
         Initialize timeline manager with database connection
 
         Args:
             db_connection: Optional database connection (uses global if not provided)
         """
-        self.db = db_connection or get_database()
+        if db_connection and db:
+            raise ValueError("Provide either db_connection or db, not both")
+        self.db = db or db_connection or get_database()
         logger.info("✓ TimelineManager initialized with production-grade database")
 
     def _get_connection(self):

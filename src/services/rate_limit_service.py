@@ -89,6 +89,11 @@ class InMemoryRateLimitBackend(RateLimitBackend):
 
         return len(keys_to_delete)
 
+    def clear(self) -> None:
+        """Reset all counters (primarily for tests)."""
+        with self._lock:
+            self._storage.clear()
+
 
 class RateLimitStrategy:
     """Strategy for rate limiting configuration"""
@@ -102,6 +107,11 @@ class RateLimitStrategy:
         """Generate rate limit key for client"""
         current_bucket = int(time.time() // self.window_seconds)
         return f"{self.name}:{client_id}:{current_bucket}"
+
+    @property
+    def max_requests(self) -> int:
+        """Backward compatible alias used by legacy tests."""
+        return self.limit
 
 
 class RateLimiter:
@@ -193,6 +203,14 @@ class RateLimiter:
         # Last resort: unknown client (should rarely happen)
         logger.warning("Could not determine client ID for rate limiting")
         return "unknown"
+
+    def reset(self) -> None:
+        """Clear all rate limit counters (test helper)."""
+        if hasattr(self.backend, "clear"):
+            try:
+                self.backend.clear()
+            except Exception as exc:  # pragma: no cover - defensive
+                logger.debug(f"Failed to clear rate limiter backend: {exc}")
 
 
 # Singleton instance for application-wide use

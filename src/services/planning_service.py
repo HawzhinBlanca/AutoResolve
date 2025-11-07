@@ -3,13 +3,19 @@ Planning Service - Refactored from 180-line plan() function
 Follows SRP, with each component doing ONE thing
 """
 
+import asyncio
 import json
 import logging
 import math
 import os
+import shutil
+import subprocess
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
+
+from src.backend.errors import AutoResolveException, ErrorCategory
 
 # EXPORT_DIR removed - using default path construction instead
 
@@ -324,3 +330,256 @@ def get_planning_service() -> PlanningService:
     if _planning_service is None:
         _planning_service = PlanningService()
     return _planning_service
+
+
+@dataclass
+class PlanEditsResult:
+    """Structured response for edit planning."""
+
+    edits: List[Dict[str, Any]]
+    features: List[float]
+    weights: List[float]
+
+
+class PlanningError(AutoResolveException):
+    """Raised when media analysis or planning fails."""
+
+    def __init__(
+        self,
+        message: str,
+        status_code: int = 400,
+        *,
+        details: Optional[Dict[str, Any]] = None,
+    ):
+        super().__init__(
+            message=message,
+            category=ErrorCategory.PROCESSING,
+            details=details or {},
+            status_code=status_code,
+        )
+
+
+class PlanEditsService:
+    """Async-safe service that prepares inputs for PlanningService."""
+
+    def __init__(
+        self,
+        planning_service: Optional[PlanningService] = None,
+        *,
+        ffprobe_path: Optional[str] = None,
+        ffmpeg_path: Optional[str] = None,
+        ffprobe_timeout_s: float = 10.0,
+        ffmpeg_timeout_s: float = 20.0,
+    ):
+        self.planning_service = planning_service or get_planning_service()
+        self.ffprobe_path = ffprobe_path or shutil.which("ffprobe") or "ffprobe"
+        self.ffmpeg_path = ffmpeg_path or shutil.which("ffmpeg") or "ffmpeg"
+        self.ffprobe_timeout_s = ffprobe_timeout_s
+        self.ffmpeg_timeout_s = ffmpeg_timeout_s
+
+    async def plan_edits(self, video_path: Path, *, goal: Optional[str] = None) -> PlanEditsResult:
+        """Entry point used by the API router."""
+        safe_path = self._validate_video_path(video_path)
+
+        duration = await self._probe_duration(safe_path)
+        silence_ranges = await self._detect_silence(safe_path)
+        scene_cuts = await self._detect_scene_cuts(safe_path)
+
+        keep_windows = self._build_keep_windows(silence_ranges, duration)
+        plan = self.planning_service.create_edit_plan(
+            keep_windows=keep_windows,
+            scenes=scene_cuts,
+            video_duration=duration,
+            transcription_result=None,
+        )
+
+        proof = plan.get("proof", {})
+        edits = self._normalise_edits(plan.get("edits", []))
+        return PlanEditsResult(
+            edits=edits,
+            features=list(proof.get("features", [])),
+            weights=list(proof.get("weights", [])),
+        )
+
+    def _validate_video_path(self, video_path: Path) -> Path:
+        candidate = video_path.expanduser().resolve()
+        if not candidate.exists() or not candidate.is_file():
+            raise PlanningError("Valid video_path required in context", status_code=400)
+        return candidate
+
+    async def _probe_duration(self, video_path: Path) -> float:
+        cmd = [
+            self.ffprobe_path,
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "json",
+            str(video_path),
+        ]
+        completed = await self._run_subprocess(cmd, timeout=self.ffprobe_timeout_s, check=True)
+        payload = json.loads(completed.stdout or "{}")
+        try:
+            duration = float(payload["format"]["duration"])
+        except (KeyError, ValueError, TypeError) as exc:
+            raise PlanningError(
+                "Could not read media duration",
+                status_code=422,
+                details={"payload": payload},
+            ) from exc
+        return max(duration, 0.0)
+
+    async def _detect_silence(self, video_path: Path) -> List[Dict[str, float]]:
+        cmd = [
+            self.ffmpeg_path,
+            "-i",
+            str(video_path),
+            "-af",
+            "silencedetect=noise=-40dB:d=0.3",
+            "-f",
+            "null",
+            "-",
+        ]
+        completed = await self._run_subprocess(cmd, timeout=self.ffmpeg_timeout_s, check=False)
+        output = completed.stderr or completed.stdout or ""
+        return self._parse_silence_ranges(output)
+
+    async def _detect_scene_cuts(self, video_path: Path) -> List[float]:
+        cmd = [
+            self.ffmpeg_path,
+            "-i",
+            str(video_path),
+            "-vf",
+            "select=gt(scene\\,0.25),showinfo",
+            "-f",
+            "null",
+            "-",
+        ]
+        completed = await self._run_subprocess(cmd, timeout=self.ffmpeg_timeout_s, check=False)
+        output = completed.stderr or completed.stdout or ""
+        return self._parse_scene_cuts(output)
+
+    async def _run_subprocess(
+        self, cmd: Sequence[str], *, timeout: float, check: bool
+    ) -> subprocess.CompletedProcess[str]:
+        async def _runner() -> subprocess.CompletedProcess[str]:
+            def _execute() -> subprocess.CompletedProcess[str]:
+                return subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout,
+                    check=check,
+                )
+
+            return await asyncio.to_thread(_execute)
+
+        try:
+            completed = await _runner()
+        except subprocess.TimeoutExpired as exc:
+            raise PlanningError(
+                f"{cmd[0]} timed out after {timeout}s",
+                status_code=504,
+                details={"command": cmd},
+            ) from exc
+        except subprocess.CalledProcessError as exc:
+            raise PlanningError(
+                f"{cmd[0]} failed",
+                status_code=422,
+                details={
+                    "command": cmd,
+                    "returncode": exc.returncode,
+                    "stderr": (exc.stderr or "").strip()[:200],
+                },
+            ) from exc
+        except FileNotFoundError as exc:
+            raise PlanningError(
+                f"{cmd[0]} is not available on the system path",
+                status_code=500,
+                details={"command": cmd},
+            ) from exc
+        return completed
+
+    def _parse_silence_ranges(self, output: str) -> List[Dict[str, float]]:
+        ranges: List[Dict[str, float]] = []
+        for line in output.splitlines():
+            if "silence_start:" in line:
+                try:
+                    start = float(line.split("silence_start:")[1].strip())
+                    ranges.append({"start": start})
+                except ValueError:
+                    continue
+            elif "silence_end:" in line and ranges:
+                try:
+                    end_segment = line.split("silence_end:")[1]
+                    end_str = end_segment.split("|")[0].strip()
+                    ranges[-1]["end"] = float(end_str)
+                except ValueError:
+                    continue
+        return [segment for segment in ranges if "start" in segment]
+
+    def _parse_scene_cuts(self, output: str) -> List[float]:
+        cuts: List[float] = []
+        for line in output.splitlines():
+            if "pts_time:" in line:
+                try:
+                    cuts.append(float(line.split("pts_time:")[1].split()[0]))
+                except ValueError:
+                    continue
+        return sorted(cuts)
+
+    def _build_keep_windows(
+        self, silence_ranges: List[Dict[str, float]], duration: float
+    ) -> List[Dict[str, float]]:
+        if duration <= 0:
+            return []
+
+        # Normalise silence ranges and clamp to duration.
+        cleaned: List[Dict[str, float]] = []
+        for segment in silence_ranges:
+            start = max(0.0, float(segment.get("start", 0.0)))
+            end = float(segment.get("end", duration))
+            if end <= start:
+                continue
+            cleaned.append({"start": start, "end": min(end, duration)})
+
+        cleaned.sort(key=lambda item: item["start"])
+
+        keep_windows: List[Dict[str, float]] = []
+        cursor = 0.0
+        for segment in cleaned:
+            start = segment["start"]
+            end = segment["end"]
+            if start > cursor:
+                keep_windows.append({"start": cursor, "end": start})
+            cursor = max(cursor, end)
+
+        if cursor < duration:
+            keep_windows.append({"start": cursor, "end": duration})
+
+        return keep_windows
+
+    def _normalise_edits(self, edits: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        normalised: List[Dict[str, Any]] = []
+        trim_count = 0
+
+        for edit in edits:
+            action_type = edit.get("action_type")
+            params = edit.get("params", {})
+
+            if action_type == "keep":
+                start = params.get("start")
+                end = params.get("end")
+                if start is None or end is None:
+                    continue
+                if trim_count >= 5:
+                    continue
+                trim_count += 1
+                normalised.append(
+                    {"action_type": "trim", "params": {"start": float(start), "end": float(end)}}
+                )
+            else:
+                normalised.append(edit)
+
+        return normalised

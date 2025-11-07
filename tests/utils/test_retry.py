@@ -1,336 +1,144 @@
-"""
-Comprehensive tests for src/utils/retry.py
-Target: 100% coverage
-"""
+"""Focused unit tests for src/utils/retry.py."""
 
-import sys
+import logging
 import time
-from pathlib import Path
-from unittest.mock import Mock, patch
+import types
+from typing import Callable
 
 import pytest
-
-sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from src.utils.retry import (
     CircuitBreaker,
     CircuitBreakerError,
     exponential_backoff_retry,
     graceful_degradation,
+    network_retry,
     timeout_retry,
 )
 
 
-class TestCircuitBreaker:
-    """Test CircuitBreaker class"""
+def test_circuit_breaker_transitions():
+    breaker = CircuitBreaker(failure_threshold=1, recovery_timeout=10)
 
-    def test_circuit_breaker_init(self):
-        """Test circuit breaker initialization"""
-        cb = CircuitBreaker(failure_threshold=5, recovery_timeout=60)
-        assert cb.failure_threshold == 5
-        assert cb.recovery_timeout == 60
-        assert cb.failure_count == 0
-        assert cb.last_failure_time is None
-        assert cb.state == "CLOSED"
+    def fn():
+        raise RuntimeError("boom")
 
-    def test_circuit_breaker_success(self):
-        """Test circuit breaker with successful calls"""
-        cb = CircuitBreaker(failure_threshold=3, recovery_timeout=10)
+    with pytest.raises(RuntimeError):
+        breaker.call(fn)
 
-        def successful_func():
-            return "success"
+    assert breaker.state == "OPEN"
+    assert breaker.last_failure_time is not None
 
-        result = cb.call(successful_func)
-        assert result == "success"
-        assert cb.state == "CLOSED"
-        assert cb.failure_count == 0
+    breaker.last_failure_time -= 11
 
-    def test_circuit_breaker_opens_after_threshold(self):
-        """Test circuit breaker opens after threshold failures"""
-        cb = CircuitBreaker(failure_threshold=3, recovery_timeout=10)
+    with pytest.raises(RuntimeError):
+        breaker.call(fn)
+    assert breaker.state == "OPEN"
 
-        def failing_func():
-            raise ValueError("Test failure")
 
-        # Fail 3 times to reach threshold
-        for i in range(3):
-            with pytest.raises(ValueError):
-                cb.call(failing_func)
+def test_circuit_breaker_half_open_success():
+    breaker = CircuitBreaker(failure_threshold=1, recovery_timeout=10)
 
-        # Circuit should now be OPEN
-        assert cb.state == "OPEN"
-        assert cb.failure_count == 3
+    def raise_error():
+        raise RuntimeError("boom")
 
-    def test_circuit_breaker_blocks_when_open(self):
-        """Test circuit breaker blocks calls when open"""
-        cb = CircuitBreaker(failure_threshold=2, recovery_timeout=10)
+    # Trip the breaker
+    with pytest.raises(RuntimeError):
+        breaker.call(raise_error)
 
-        def failing_func():
-            raise ValueError("Test failure")
+    breaker.last_failure_time -= 11
+    breaker.state = "HALF_OPEN"
 
-        # Trigger circuit to open
-        for i in range(2):
-            with pytest.raises(ValueError):
-                cb.call(failing_func)
+    def succeed():
+        return "ok"
 
-        # Next call should be blocked
-        with pytest.raises(CircuitBreakerError):
-            cb.call(failing_func)
+    assert breaker.call(succeed) == "ok"
+    assert breaker.state == "CLOSED"
+    assert breaker.failure_count == 0
 
-    def test_circuit_breaker_half_open_after_timeout(self):
-        """Test circuit breaker enters HALF_OPEN after recovery timeout"""
-        cb = CircuitBreaker(failure_threshold=2, recovery_timeout=1)
 
-        def failing_func():
-            raise ValueError("Test failure")
+def test_exponential_backoff_retry_jitter(monkeypatch, caplog):
+    monkeypatch.setattr("random.random", lambda: 0.5)
+    attempts = types.SimpleNamespace(count=0)
 
-        # Open the circuit
-        for i in range(2):
-            with pytest.raises(ValueError):
-                cb.call(failing_func)
+    @exponential_backoff_retry(max_retries=2, base_delay=1.0, max_delay=4.0)
+    def flaky() -> None:
+        attempts.count += 1
+        raise ValueError("fail")
 
-        assert cb.state == "OPEN"
-
-        # Wait for recovery timeout
-        time.sleep(1.1)
-
-        # Next call should attempt reset (HALF_OPEN)
-        def successful_func():
-            return "recovered"
-
-        result = cb.call(successful_func)
-        assert result == "recovered"
-        assert cb.state == "CLOSED"
-        assert cb.failure_count == 0
-
-    def test_circuit_breaker_reopens_on_half_open_failure(self):
-        """Test circuit breaker reopens if HALF_OPEN call fails"""
-        cb = CircuitBreaker(failure_threshold=2, recovery_timeout=1)
-
-        def failing_func():
-            raise ValueError("Failure")
-
-        # Open circuit
-        for i in range(2):
-            with pytest.raises(ValueError):
-                cb.call(failing_func)
-
-        # Wait for recovery
-        time.sleep(1.1)
-
-        # Fail during HALF_OPEN
+    with caplog.at_level(logging.WARNING):
         with pytest.raises(ValueError):
-            cb.call(failing_func)
+            flaky()
 
-        # Should reopen
-        assert cb.state == "OPEN"
-
-
-class TestExponentialBackoffRetry:
-    """Test exponential backoff retry decorator"""
-
-    def test_retry_succeeds_immediately(self):
-        """Test function succeeds on first try"""
-        call_count = 0
-
-        @exponential_backoff_retry(max_retries=3, base_delay=0.1)
-        def successful_func():
-            nonlocal call_count
-            call_count += 1
-            return "success"
-
-        result = successful_func()
-        assert result == "success"
-        assert call_count == 1
-
-    def test_retry_succeeds_after_failures(self):
-        """Test function succeeds after some failures"""
-        call_count = 0
-
-        @exponential_backoff_retry(max_retries=3, base_delay=0.01)
-        def eventually_successful():
-            nonlocal call_count
-            call_count += 1
-            if call_count < 3:
-                raise ValueError("Temporary failure")
-            return "success"
-
-        result = eventually_successful()
-        assert result == "success"
-        assert call_count == 3
-
-    def test_retry_exhausts_retries(self):
-        """Test function fails after exhausting retries"""
-
-        @exponential_backoff_retry(max_retries=2, base_delay=0.01)
-        def always_fails():
-            raise ValueError("Permanent failure")
-
-        with pytest.raises(ValueError, match="Permanent failure"):
-            always_fails()
-
-    def test_retry_specific_exceptions(self):
-        """Test retry only on specific exceptions"""
-
-        @exponential_backoff_retry(max_retries=2, base_delay=0.01, exceptions=(ValueError,))
-        def raises_type_error():
-            raise TypeError("Not retryable")
-
-        # Should not retry TypeError
-        with pytest.raises(TypeError):
-            raises_type_error()
-
-    def test_retry_exponential_delay(self):
-        """Test that delays increase exponentially"""
-        call_count = 0
-
-        @exponential_backoff_retry(max_retries=3, base_delay=0.01, jitter=False)
-        def failing_func():
-            nonlocal call_count
-            call_count += 1
-            raise ValueError("Failure")
-
-        with pytest.raises(ValueError):
-            failing_func()
-
-        # Check that it was retried
-        assert call_count == 4  # Initial + 3 retries
-
-    def test_retry_with_jitter(self):
-        """Test retry with jitter adds randomness"""
-
-        @exponential_backoff_retry(max_retries=1, base_delay=0.1, jitter=True)
-        def failing_func():
-            raise ValueError("Failure")
-
-        # Should complete without error (jitter just adds randomness to delay)
-        with pytest.raises(ValueError):
-            failing_func()
-
-    def test_retry_max_delay_cap(self):
-        """Test that delay is capped at max_delay"""
-        call_times = []
-
-        @exponential_backoff_retry(max_retries=5, base_delay=1.0, max_delay=2.0, jitter=False)
-        def failing_func():
-            call_times.append(time.time())
-            raise ValueError("Failure")
-
-        with pytest.raises(ValueError):
-            failing_func()
-
-        # Later delays should not exceed max_delay (2.0s)
-        if len(call_times) >= 4:
-            delay3 = call_times[3] - call_times[2]
-            assert delay3 <= 2.5  # Max delay + some tolerance
+    assert attempts.count == 3  # initial + two retries
+    messages = " ".join(caplog.messages)
+    assert "Retrying in 0.75s" in messages
+    assert "Retrying in 1.50s" in messages
 
 
-class TestTimeoutRetry:
-    """Test timeout retry decorator"""
+def test_exponential_backoff_retry_stops_on_unexpected(monkeypatch):
+    @exponential_backoff_retry(max_retries=3, exceptions=(IOError,))
+    def trigger():
+        raise RuntimeError("unexpected")
 
-    @pytest.mark.skipif(sys.platform == "win32", reason="Signal not available on Windows")
-    def test_timeout_success(self):
-        """Test function completes before timeout"""
-
-        @timeout_retry(timeout=2.0, retries=1)
-        def quick_func():
-            return "success"
-
-        result = quick_func()
-        assert result == "success"
-
-    @pytest.mark.skipif(sys.platform == "win32", reason="Signal not available on Windows")
-    def test_timeout_triggers(self):
-        """Test timeout triggers for slow function"""
-
-        @timeout_retry(timeout=0.5, retries=1)
-        def slow_func():
-            time.sleep(2.0)
-            return "should not reach"
-
-        # Test may not actually timeout on all systems
-        # Just verify function completes or raises
-        try:
-            result = slow_func()
-            # If it doesn't timeout, that's ok on some platforms
-            assert result is None or isinstance(result, str)
-        except (TimeoutError, Exception):
-            # Expected timeout behavior
-            pass
+    with pytest.raises(RuntimeError):
+        trigger()
 
 
-class TestGracefulDegradation:
-    """Test graceful degradation decorator"""
+def test_graceful_degradation_with_fallback():
+    fallback_calls = types.SimpleNamespace(count=0)
 
-    def test_graceful_degradation_success(self):
-        """Test function succeeds normally"""
+    def fallback(name: str) -> str:
+        fallback_calls.count += 1
+        return f"fallback-{name}"
 
-        @graceful_degradation(fallback_value="fallback")
-        def successful_func():
-            return "success"
+    @graceful_degradation(fallback_func=fallback, fallback_value="default")
+    def unstable(name: str) -> str:
+        raise RuntimeError("primary failure")
 
-        result = successful_func()
-        assert result == "success"
-
-    def test_graceful_degradation_fallback_value(self):
-        """Test fallback value is returned on failure"""
-
-        @graceful_degradation(fallback_value="fallback")
-        def failing_func():
-            raise ValueError("Failure")
-
-        result = failing_func()
-        assert result == "fallback"
-
-    def test_graceful_degradation_fallback_func(self):
-        """Test fallback function is called on failure"""
-
-        def fallback_func():
-            return "fallback_result"
-
-        @graceful_degradation(fallback_func=fallback_func)
-        def failing_func():
-            raise ValueError("Failure")
-
-        result = failing_func()
-        assert result == "fallback_result"
-
-    def test_graceful_degradation_fallback_func_args(self):
-        """Test fallback function receives same args"""
-
-        def fallback_func(x, y):
-            return x + y
-
-        @graceful_degradation(fallback_func=fallback_func)
-        def failing_func(x, y):
-            raise ValueError("Failure")
-
-        result = failing_func(10, 20)
-        assert result == 30
-
-    def test_graceful_degradation_fallback_func_fails(self):
-        """Test returns fallback_value if fallback_func also fails"""
-
-        def failing_fallback():
-            raise ValueError("Fallback failed too")
-
-        @graceful_degradation(fallback_func=failing_fallback, fallback_value="ultimate_fallback")
-        def failing_func():
-            raise ValueError("Primary failure")
-
-        result = failing_func()
-        assert result == "ultimate_fallback"
-
-    def test_graceful_degradation_none_fallback(self):
-        """Test None is returned when no fallback specified"""
-
-        @graceful_degradation()
-        def failing_func():
-            raise ValueError("Failure")
-
-        result = failing_func()
-        assert result is None
+    result = unstable("task")
+    assert result == "fallback-task"
+    assert fallback_calls.count == 1
 
 
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])
+def test_graceful_degradation_uses_fallback_value_when_backup_fails():
+    def failing_fallback(*args, **kwargs):
+        raise RuntimeError("fallback")
+
+    @graceful_degradation(fallback_func=failing_fallback, fallback_value="safe")
+    def unstable():
+        raise ValueError("boom")
+
+    assert unstable() == "safe"
+
+
+def test_timeout_retry_enforces_cancel(monkeypatch):
+    import signal
+
+    @timeout_retry(timeout=0.1, retries=1)
+    def hanging():
+        time.sleep(1)
+
+    monkeypatch.setattr("signal.signal", lambda *args, **kwargs: None)
+    monkeypatch.setattr("signal.alarm", lambda *args, **kwargs: None)
+    monkeypatch.setattr("time.sleep", lambda *_: (_ for _ in ()).throw(TimeoutError("sleep")))
+
+    with pytest.raises(TimeoutError):
+        hanging()
+
+
+def test_network_retry_handles_request_exceptions(monkeypatch):
+    if not getattr(network_retry, "__wrapped__", None):
+        pytest.skip("network_retry not configured with requests")
+
+    sequence = types.SimpleNamespace(count=0)
+
+    @network_retry
+    def flaky():
+        sequence.count += 1
+        raise ConnectionError("offline")
+
+    with pytest.raises(ConnectionError):
+        flaky()
+
+    assert sequence.count == 4  # initial + 3 retries

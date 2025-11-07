@@ -12,7 +12,7 @@ class TestBrollSelectorInit:
     """Test BrollSelector initialization"""
 
     @patch("src.broll.selector.set_global_seed")
-    @patch("src.utils.model_cache.get_embedder_cache")
+    @patch("src.broll.selector.get_embedder_cache")
     @patch(
         "builtins.open",
         new_callable=mock_open,
@@ -40,7 +40,7 @@ class TestBrollSelectorInit:
         mock_seed.assert_called_once_with(1234)
 
     @patch("src.broll.selector.set_global_seed")
-    @patch("src.utils.model_cache.get_embedder_cache")
+    @patch("src.broll.selector.get_embedder_cache")
     @patch("src.broll.selector.os.path.exists", return_value=False)
     def test_initialization_missing_library(self, mock_exists, mock_cache, mock_seed):
         """Test initialization fails when library manifest missing"""
@@ -58,7 +58,7 @@ class TestBrollSelectorInit:
             BrollSelector(library_manifest="nonexistent.json")
 
     @patch("src.broll.selector.set_global_seed")
-    @patch("src.utils.model_cache.get_embedder_cache")
+    @patch("src.broll.selector.get_embedder_cache")
     @patch("builtins.open", new_callable=mock_open, read_data='{"clips": []}')
     @patch("src.broll.selector.os.path.exists", return_value=True)
     def test_initialization_empty_library(self, mock_exists, mock_file, mock_cache, mock_seed):
@@ -82,7 +82,7 @@ class TestBrollSelectorSelectBroll:
     """Test select_broll method"""
 
     @patch("src.broll.selector.set_global_seed")
-    @patch("src.utils.model_cache.get_embedder_cache")
+    @patch("src.broll.selector.get_embedder_cache")
     @patch(
         "builtins.open",
         new_callable=mock_open,
@@ -93,22 +93,28 @@ class TestBrollSelectorSelectBroll:
         """Test B-roll selection with transcript data"""
         from src.broll.selector import BrollSelector
 
-        # Mock embedder cache
         mock_cache_instance = MagicMock()
         mock_vjepa = MagicMock()
         mock_clip = MagicMock()
 
-        # Mock V-JEPA embeddings
+        # Deterministic embeddings so cosine similarity = 1.0
+        main_emb = np.zeros(768, dtype=np.float32)
+        main_emb[0] = 1.0
+        text_emb = np.zeros(512, dtype=np.float32)
+        text_emb[0] = 1.0
+
         mock_vjepa.embed_segments.return_value = (
             [
-                {"t0": 0.0, "t1": 5.0, "emb": np.random.rand(768).tolist()},
-                {"t0": 5.0, "t1": 10.0, "emb": np.random.rand(768).tolist()},
+                {"t0": 0.0, "t1": 5.0, "emb": main_emb.tolist()},
+                {"t0": 5.0, "t1": 10.0, "emb": main_emb.tolist()},
             ],
             {"duration": 10.0},
         )
 
-        # Mock CLIP text embeddings
-        mock_clip.encode_text.return_value = np.random.rand(5, 512)
+        def _encode_text(texts):
+            return [text_emb for _ in texts]
+
+        mock_clip.encode_text.side_effect = _encode_text
 
         mock_cache_instance.get_vjepa.return_value = mock_vjepa
         mock_cache_instance.get_clip.return_value = mock_clip
@@ -116,27 +122,34 @@ class TestBrollSelectorSelectBroll:
 
         selector = BrollSelector()
 
-        # Mock library embeddings
-        with patch.object(
-            selector, "_get_library_clip_image_embeddings", return_value=[np.random.rand(512)]
-        ):
-            transcript_data = {
-                "segments": [
-                    {"text": "This is a test segment with enough text"},
-                    {"text": "Another segment for testing purposes"},
-                ]
-            }
+        def _fake_embeddings():
+            selector._valid_clip_indices = [0]
+            return [text_emb]
 
+        transcript_data = {
+            "segments": [
+                {"text": "This is a test segment with enough text"},
+                {"text": "Another segment for testing purposes"},
+            ]
+        }
+
+        with patch.object(
+            selector, "_get_library_clip_image_embeddings", side_effect=_fake_embeddings
+        ):
             result, metrics = selector.select_broll(
                 "/test/video.mp4", transcript_data=transcript_data
             )
 
         assert isinstance(result, dict)
         assert isinstance(metrics, dict)
-        assert "processing_time_s" in metrics
+        assert metrics["successful_matches"] > 0
+        assert metrics["meets_requirement"] is True
+        assert result["selections"], "Expected at least one B-roll selection"
+        first_selection = result["selections"][0]
+        assert first_selection["selected_clip"]["id"] == "clip1"
 
     @patch("src.broll.selector.set_global_seed")
-    @patch("src.utils.model_cache.get_embedder_cache")
+    @patch("src.broll.selector.get_embedder_cache")
     @patch("builtins.open", new_callable=mock_open, read_data='{"clips": []}')
     @patch("src.broll.selector.os.path.exists", return_value=True)
     def test_select_broll_no_segments(self, mock_exists, mock_file, mock_cache, mock_seed):
@@ -162,7 +175,7 @@ class TestBrollSelectorSelectBroll:
         assert metrics["success"] is False
 
     @patch("src.broll.selector.set_global_seed")
-    @patch("src.utils.model_cache.get_embedder_cache")
+    @patch("src.broll.selector.get_embedder_cache")
     @patch(
         "builtins.open",
         new_callable=mock_open,
@@ -201,7 +214,7 @@ class TestBrollSelectorSelectBroll:
         assert metrics["matches_found"] == 0
 
     @patch("src.broll.selector.set_global_seed")
-    @patch("src.utils.model_cache.get_embedder_cache")
+    @patch("src.broll.selector.get_embedder_cache")
     @patch(
         "builtins.open",
         new_callable=mock_open,
@@ -242,7 +255,7 @@ class TestBrollSelectorHelperMethods:
     """Test helper methods"""
 
     @patch("src.broll.selector.set_global_seed")
-    @patch("src.utils.model_cache.get_embedder_cache")
+    @patch("src.broll.selector.get_embedder_cache")
     @patch(
         "builtins.open",
         new_callable=mock_open,
@@ -272,7 +285,7 @@ class TestBrollSelectorHelperMethods:
         assert similarity == pytest.approx(1.0, rel=1e-5)
 
     @patch("src.broll.selector.set_global_seed")
-    @patch("src.utils.model_cache.get_embedder_cache")
+    @patch("src.broll.selector.get_embedder_cache")
     @patch("builtins.open", new_callable=mock_open, read_data='{"clips": []}')
     @patch("src.broll.selector.os.path.exists", return_value=True)
     def test_safe_cosine_similarity_zero_vector(
@@ -300,7 +313,7 @@ class TestBrollSelectorHelperMethods:
         assert similarity == 0.0
 
     @patch("src.broll.selector.set_global_seed")
-    @patch("src.utils.model_cache.get_embedder_cache")
+    @patch("src.broll.selector.get_embedder_cache")
     @patch(
         "builtins.open",
         new_callable=mock_open,
@@ -336,7 +349,7 @@ class TestAdvancedBrollSelector:
     """Test AdvancedBrollSelector class"""
 
     @patch("src.broll.selector.set_global_seed")
-    @patch("src.utils.model_cache.get_embedder_cache")
+    @patch("src.broll.selector.get_embedder_cache")
     @patch("builtins.open", new_callable=mock_open, read_data='{"clips": []}')
     @patch("src.broll.selector.os.path.exists", return_value=True)
     def test_advanced_selector_initialization(self, mock_exists, mock_file, mock_cache, mock_seed):
@@ -357,7 +370,7 @@ class TestAdvancedBrollSelector:
         assert hasattr(selector, "resolve_api")
 
     @patch("src.broll.selector.set_global_seed")
-    @patch("src.utils.model_cache.get_embedder_cache")
+    @patch("src.broll.selector.get_embedder_cache")
     @patch("builtins.open", new_callable=mock_open, read_data='{"clips": []}')
     @patch("src.broll.selector.os.path.exists", return_value=True)
     def test_analyze_context(self, mock_exists, mock_file, mock_cache, mock_seed):
@@ -382,7 +395,7 @@ class TestAdvancedBrollSelector:
         assert "category" in result
 
     @patch("src.broll.selector.set_global_seed")
-    @patch("src.utils.model_cache.get_embedder_cache")
+    @patch("src.broll.selector.get_embedder_cache")
     @patch("builtins.open", new_callable=mock_open, read_data='{"clips": []}')
     @patch("src.broll.selector.os.path.exists", return_value=True)
     def test_match_mood_and_tone(self, mock_exists, mock_file, mock_cache, mock_seed):
@@ -407,7 +420,7 @@ class TestAdvancedBrollSelector:
         assert 0.0 <= score <= 1.0
 
     @patch("src.broll.selector.set_global_seed")
-    @patch("src.utils.model_cache.get_embedder_cache")
+    @patch("src.broll.selector.get_embedder_cache")
     @patch("builtins.open", new_callable=mock_open, read_data='{"clips": []}')
     @patch("src.broll.selector.os.path.exists", return_value=True)
     def test_suggest_placement_timing(self, mock_exists, mock_file, mock_cache, mock_seed):

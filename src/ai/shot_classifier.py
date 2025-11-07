@@ -12,10 +12,8 @@ Architecture:
 """
 
 import logging
-from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
-from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import cv2
@@ -28,11 +26,11 @@ class ShotType(Enum):
     """Shot type classifications based on frame coverage"""
 
     EXTREME_WIDE = "EWS"
-    WIDE = "WS"
+    WIDE = "wide"
     MEDIUM_WIDE = "MWS"
-    MEDIUM = "MS"
+    MEDIUM = "medium"
     MEDIUM_CLOSE = "MCU"
-    CLOSE_UP = "CU"
+    CLOSE_UP = "close_up"
     EXTREME_CLOSE = "ECU"
 
 
@@ -631,6 +629,38 @@ class ShotClassifier:
         """Perform complete shot analysis"""
         return self.shot_analyzer.analyze(frames)
 
+    def _extract_frames_from_clip(self, clip, num_frames=5) -> List[np.ndarray]:
+        """Extracts sample frames from a Resolve clip object."""
+        import av
+
+        media_path = clip.GetClipProperty("File Path")
+        if not media_path:
+            return []
+
+        frames = []
+        try:
+            with av.open(media_path) as container:
+                stream = container.streams.video[0]
+                total_frames = stream.frames
+                if total_frames <= 0:
+                    total_frames = int(stream.duration * stream.average_rate)
+
+                if total_frames > 0:
+                    indices = np.linspace(0, total_frames - 1, num_frames, dtype=int)
+                    frame_map = {idx: None for idx in indices}
+                    frame_idx = 0
+                    for frame in container.decode(stream):
+                        if frame_idx in frame_map:
+                            frame_map[frame_idx] = frame.to_ndarray(format="bgr24")
+                        if all(v is not None for v in frame_map.values()):
+                            break
+                        frame_idx += 1
+                    frames = [frame_map[i] for i in indices if frame_map[i] is not None]
+            return frames
+        except Exception as e:
+            logger.error(f"Failed to extract frames from {media_path}: {e}")
+            return []
+
     def organize_shots_by_type(self) -> Dict[ShotType, List[str]]:
         """Organize timeline clips by shot type"""
         if not self.connect_to_timeline():
@@ -645,9 +675,16 @@ class ShotClassifier:
                 clip_name = clip.GetName()
                 logger.info(f"Analyzing clip: {clip_name}")
 
-                # Note: Would need frame extraction for real analysis
-                # Placeholder: assign to medium shot
-                organized[ShotType.MEDIUM].append(clip_name)
+                frames = self._extract_frames_from_clip(clip)
+                if not frames:
+                    logger.warning(f"Could not extract frames for {clip_name}, skipping.")
+                    continue
+
+                analysis = self.analyze_shot(frames)
+                organized[analysis.shot_type].append(clip_name)
+                logger.info(
+                    f"  -> Classified as: {analysis.shot_type.name} (Confidence: {analysis.confidence:.2f})"
+                )
 
         except Exception as e:
             logger.error(f"Shot organization failed: {e}")

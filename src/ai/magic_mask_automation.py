@@ -97,21 +97,33 @@ class MagicMaskAutomation:
             logger.error(f"Object detection failed: {e}")
             return []
 
-    def create_tracking_mask(self, clip, object_bbox: Tuple[int, int, int, int]) -> bool:
+    def create_tracking_mask(
+        self, clip, object_bbox: Tuple[int, int, int, int], mode: str = "object"
+    ) -> bool:
         """
-        Create tracking mask for object
+        Create tracking mask for object using Resolve's CreateMagicMask() API.
 
         Args:
-            clip: Timeline clip
-            object_bbox: Object bounding box
+            clip: Timeline clip (TimelineItem)
+            object_bbox: Object bounding box (x, y, w, h)
+            mode: Magic mask mode ("object", "person", "face", etc.)
 
         Returns:
             Success status
         """
         try:
-            # Would use Resolve's Power Window/Magic Mask API
-            logger.info(f"Creating mask for bbox: {object_bbox}")
-            return True
+            # Use Resolve's CreateMagicMask() API method
+            if hasattr(clip, "CreateMagicMask"):
+                result = clip.CreateMagicMask(mode)
+                if result:
+                    logger.info(f"Created magic mask for {mode} on clip")
+                    return True
+                else:
+                    logger.warning(f"CreateMagicMask() returned False")
+                    return False
+            else:
+                logger.error("CreateMagicMask() not available on clip")
+                return False
 
         except Exception as e:
             logger.error(f"Mask creation failed: {e}")

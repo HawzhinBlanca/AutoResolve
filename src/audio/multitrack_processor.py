@@ -4,14 +4,11 @@ Multi-Track Audio Processing System
 Professional audio mixing, effects, and automation
 """
 
-import json
 import logging
 import warnings
-from collections import deque
 from dataclasses import dataclass
 from enum import Enum
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Optional, Tuple
 
 import librosa
 import librosa.display
@@ -20,11 +17,7 @@ import pyloudnorm as pyln
 import soundfile as sf
 import torch
 import torch.nn as nn
-import torchaudio
-import torchaudio.functional as F
-import torchaudio.transforms as T
 from scipy import signal
-from scipy.fft import fft, fftfreq, ifft
 
 warnings.filterwarnings("ignore")
 

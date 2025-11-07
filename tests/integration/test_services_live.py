@@ -8,6 +8,8 @@ from pathlib import Path
 
 import requests
 
+import backend_service_final
+
 BASE_URL = "http://localhost:8000"
 
 
@@ -33,6 +35,7 @@ def test_security_service_blocks_injection():
 
 def test_rate_limiter_works():
     """RateLimiter prevents spam"""
+    backend_service_final._rate_limiter.reset()
     # Hit login multiple times fast
     for i in range(7):
         response = requests.post(
@@ -52,6 +55,7 @@ def test_rate_limiter_works():
 
 def test_auth_service_rejects_bad_credentials():
     """AuthService validates credentials"""
+    backend_service_final._rate_limiter.reset()
     response = requests.post(
         f"{BASE_URL}/auth/login",
         json={"username": "wrong", "password": "wrong"},

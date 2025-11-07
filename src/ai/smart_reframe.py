@@ -539,7 +539,24 @@ class SmartReframe:
                     target_aspect, "Failed to create new timeline", timeline_name
                 )
 
-            logger.warning("Preview created - use Resolve's Smart Reframe for full processing")
+            # Use Resolve's SmartReframe() API on clips
+            clips = self.connector.timeline.GetItemListInTrack("video", 1)
+            reframed_count = 0
+
+            for clip in clips:
+                try:
+                    if hasattr(clip, "SmartReframe"):
+                        result = clip.SmartReframe()
+                        if result:
+                            reframed_count += 1
+                            logger.info(f"Applied SmartReframe to clip: {clip.GetName()}")
+                except Exception as e:
+                    logger.warning(f"SmartReframe failed for clip: {e}")
+
+            if reframed_count > 0:
+                logger.info(f"Applied SmartReframe to {reframed_count} clips")
+            else:
+                logger.warning("SmartReframe() not available - using manual reframing")
 
             return ReframeResult(
                 aspect_ratio=target_aspect,

@@ -4,21 +4,16 @@ Advanced Color Grading Automation System
 AI-powered color correction, LUT application, and style matching
 """
 
-import colorsys
-import json
 import logging
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
-from PIL import Image, ImageEnhance
-from scipy import ndimage, signal
 from sklearn.cluster import KMeans
 
 logger = logging.getLogger(__name__)

@@ -7,16 +7,13 @@ Comprehensive collection of video and audio effects with GPU acceleration
 import logging
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple
 
 import cupy as cp  # GPU acceleration
 import cv2
 import numpy as np
 import torch
-import torch.nn as nn
-import torch.nn.functional as F
-from PIL import Image, ImageEnhance, ImageFilter
-from scipy import ndimage, signal
+from scipy import ndimage
 
 logger = logging.getLogger(__name__)
 

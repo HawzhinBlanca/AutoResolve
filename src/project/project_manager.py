@@ -298,9 +298,7 @@ class ProjectManager:
         self.templates_dir = Path("templates/")
         self.templates_dir.mkdir(exist_ok=True)
 
-    def create_from_template(
-        self, template_name: str, project_name: str, project_path: Optional[Path] = None
-    ) -> bool:
+    def create_from_template(self, template_name: str, project_name: str) -> bool:
         """Create new project from template"""
         if not TemplateRepository.exists(template_name):
             logger.error(f"Template not found: {template_name}")

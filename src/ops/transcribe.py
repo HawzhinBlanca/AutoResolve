@@ -146,7 +146,11 @@ def get_transcriber() -> Transcriber:
 def transcribe_audio(video_path: str, output_path: str | None = None, **kwargs) -> dict:
     """Transcribe audio using cached Whisper model."""
     transcriber = get_transcriber()
-    transcript, _ = transcriber.transcribe_video(video_path, output_path)
+    result = transcriber.transcribe_video(video_path, output_path)
+    if isinstance(result, tuple):
+        transcript, _metrics = result
+    else:
+        transcript = result
     return transcript
 
 

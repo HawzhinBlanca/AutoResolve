@@ -16,6 +16,13 @@ RED='\033[0;31m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
+# Ensure deterministic environment without optional GUI/native plugins
+export PYTEST_DISABLE_PLUGIN_AUTOLOAD="${PYTEST_DISABLE_PLUGIN_AUTOLOAD:-1}"
+export NUMPY_SKIP_MAC_CHECK="${NUMPY_SKIP_MAC_CHECK:-1}"
+if [[ "${PYTEST_ADDOPTS:-}" != *"-p no:qt"* ]]; then
+  export PYTEST_ADDOPTS="${PYTEST_ADDOPTS} -p no:qt"
+fi
+
 # Test categories
 TEST_MODE="${1:-all}"
 

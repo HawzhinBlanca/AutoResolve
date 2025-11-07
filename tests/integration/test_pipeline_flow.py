@@ -1,5 +1,6 @@
 """Integration tests for video processing pipeline"""
 
+import asyncio
 import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
@@ -39,11 +40,11 @@ class TestCompletePipelineFlow:
         # Test silence detection
         remover = SilenceRemover()
 
-        with patch.object(remover, "remove_silence_async") as mock_remove:
-            mock_remove.return_value = ({"keep_windows": [{"start": 0.0, "end": 10.0}]}, {})
+        async def _fake_remove(*_args, **_kwargs):
+            return {"keep_windows": [{"start": 0.0, "end": 10.0}]}
 
-            result, _ = remover.remove_silence(mock_video)
-
+        with patch.object(remover, "remove_silence_async", side_effect=_fake_remove):
+            result = asyncio.run(remover.remove_silence_async(mock_video))
             assert "keep_windows" in result
 
     def test_pipeline_transcription_to_broll_selection(self, mock_video):
@@ -81,43 +82,45 @@ class TestCompletePipelineFlow:
                 assert isinstance(result, dict)
                 assert isinstance(metrics, dict)
 
-    @pytest.mark.asyncio
-    async def test_pipeline_timeline_creation_to_export(self, tmp_path):
+    def test_pipeline_timeline_creation_to_export(self, tmp_path):
         """Test pipeline: timeline creation -> export"""
         from src.database.connection import DatabaseConfig, DatabaseConnection, DatabaseType
         from src.ops.timeline_manager import TimelineManager
 
-        # Setup database
-        db_config = DatabaseConfig()
-        db_config.db_type = DatabaseType.SQLITE
-        db_config.db_url = f"sqlite:///{tmp_path}/test_timeline.db"
+        async def _run():
+            # Setup database
+            db_config = DatabaseConfig()
+            db_config.db_type = DatabaseType.SQLITE
+            db_config.db_url = f"sqlite:///{tmp_path}/test_timeline.db"
 
-        db = DatabaseConnection(db_config)
-        db.initialize()
+            db = DatabaseConnection(db_config)
+            db.initialize()
 
-        manager = TimelineManager(db=db)
+            manager = TimelineManager(db=db)
 
-        # Create project
-        project_id = await manager.create_project("Test Project")
+            # Create project
+            project_id = await manager.create_project("Test Project")
 
-        # Add clip
-        from src.ops.timeline_manager import TimelineClip
+            # Add clip
+            from src.ops.timeline_manager import TimelineClip
 
-        clip = TimelineClip(
-            id="clip_1",
-            name="Test Clip",
-            track_index=0,
-            start_time=0.0,
-            duration=10.0,
-            source_url="/test/video.mp4",
-        )
+            clip = TimelineClip(
+                id="clip_1",
+                name="Test Clip",
+                track_index=0,
+                start_time=0.0,
+                duration=10.0,
+                source_url="/test/video.mp4",
+            )
 
-        result = await manager.add_clip(project_id, clip)
+            result = await manager.add_clip(project_id, clip)
 
-        assert result["status"] == "added"
+            assert result["status"] == "added"
 
-        # Test export (would need export module integration)
-        assert project_id is not None
+            # Test export (would need export module integration)
+            assert project_id is not None
+
+        asyncio.run(_run())
 
 
 class TestEmbedderCacheIntegration:

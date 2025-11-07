@@ -9,7 +9,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional
 
 # Import all V5 features
 from src.ai.auto_caption import AutoCaptionGenerator
@@ -84,10 +84,23 @@ class OneClickVideo:
     Each stage is independently testable and maintainable
     """
 
-    def __init__(self, resolve_api, transcribe_func=None):
+    def __init__(
+        self,
+        resolve_api,
+        transcribe_func=None,
+        *,
+        component_builder: Optional[Callable[["OneClickVideo"], None]] = None,
+        components: Optional[Dict[str, Any]] = None,
+    ):
         self.resolve = resolve_api
         self.transcribe = transcribe_func
-        self._initialize_features()
+        if component_builder:
+            component_builder(self)
+        else:
+            self._initialize_features()
+        if components:
+            for name, dependency in components.items():
+                setattr(self, name, dependency)
         logger.info("OneClickVideo orchestrator initialized")
 
     def _initialize_features(self) -> None:

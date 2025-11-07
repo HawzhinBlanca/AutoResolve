@@ -50,6 +50,14 @@ datasets/
 *.avi
 *.mkv
 *.mxf
+*.log
+coverage.json
+final_coverage.json
+test_results.txt
+tests/pytest.log
+pipeline_output.log
+backend.log
+full_test.log
 
 # Secrets and credentials
 .env

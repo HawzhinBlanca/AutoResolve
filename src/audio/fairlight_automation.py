@@ -274,19 +274,94 @@ class AudioAnalyzer:
 
     @staticmethod
     def analyze(timeline) -> Optional[AudioMetrics]:
-        """Analyze timeline audio levels and quality"""
-        # Note: Resolve API doesn't expose detailed audio analysis
-        # This requires external tools - returning placeholder
-        logger.warning("Audio analysis requires external tools - placeholder data")
+        """
+        Analyze timeline audio levels and quality by exporting a temporary
+        mixdown and analyzing it with pyloudnorm.
+        """
+        import tempfile
+        import uuid
+        from pathlib import Path
 
-        return AudioMetrics(
-            peak_db=-6.0,
-            rms_db=-20.0,
-            loudness_lufs=-16.0,
-            dynamic_range=12.0,
-            clipping_detected=False,
-            silence_percent=5.0,
-        )
+        import av
+        import numpy as np
+        import pyloudnorm as pl
+
+        temp_dir = tempfile.gettempdir()
+        temp_audio_path = Path(temp_dir) / f"temp_audio_mixdown_{uuid.uuid4().hex}.wav"
+
+        try:
+            # 1. Export timeline audio to a temporary file
+            # We assume the timeline object has an export method.
+            if not hasattr(timeline, "Export"):
+                logger.error(
+                    "Timeline object does not have an 'Export' method. Cannot analyze audio."
+                )
+                return None
+
+            # Exporting as WAVE for analysis
+            success = timeline.Export(str(temp_audio_path), "WAVE")
+            if not success:
+                logger.error(f"Failed to export timeline audio to {temp_audio_path}")
+                return None
+
+            # 2. Analyze the exported audio file
+            with av.open(str(temp_audio_path)) as container:
+                stream = container.streams.audio[0]
+                sample_rate = stream.rate
+
+                resampler = av.AudioResampler(format="s16", layout="mono", rate=sample_rate)
+                audio_frames = []
+                for frame in container.decode(stream):
+                    resampled_frame = resampler.resample(frame)
+                    if resampled_frame:
+                        audio_frames.extend(resampled_frame)
+
+                if not audio_frames:
+                    return None
+
+                audio_data = np.concatenate([frame.to_ndarray() for frame in audio_frames], axis=1)[
+                    0
+                ].astype(np.float32)
+                if np.issubdtype(audio_data.dtype, np.integer):
+                    audio_data /= np.iinfo(audio_data.dtype).max
+
+                meter = pl.Meter(sample_rate)
+                loudness_lufs = meter.integrated_loudness(audio_data)
+                peak_db = (
+                    20 * np.log10(np.max(np.abs(audio_data)))
+                    if np.max(np.abs(audio_data)) > 0
+                    else -np.inf
+                )
+
+                rms_db = (
+                    20 * np.log10(np.sqrt(np.mean(audio_data**2)))
+                    if np.mean(audio_data**2) > 0
+                    else -np.inf
+                )
+                dynamic_range = peak_db - rms_db
+
+                silence_threshold = 10 ** (-40 / 20)  # -40 dB
+                silent_samples = np.sum(np.abs(audio_data) < silence_threshold)
+                silence_percent = (
+                    (silent_samples / len(audio_data)) * 100 if len(audio_data) > 0 else 0
+                )
+
+                return AudioMetrics(
+                    peak_db=float(peak_db),
+                    rms_db=float(rms_db),
+                    loudness_lufs=float(loudness_lufs),
+                    dynamic_range=float(dynamic_range),
+                    clipping_detected=peak_db > -0.1,
+                    silence_percent=float(silence_percent),
+                )
+
+        except Exception as e:
+            logger.error(f"Audio analysis failed: {e}")
+            return None
+        finally:
+            # 3. Clean up temporary file
+            if temp_audio_path.exists():
+                temp_audio_path.unlink()
 
 
 class LoudnessNormalizer:
@@ -395,8 +470,8 @@ class FairlightAutomation:
         if hasattr(timeline, "GetFairlightPresets"):
             try:
                 return timeline.GetFairlightPresets()
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning(f"Failed to get presets from Resolve API: {e}")
 
         # Fallback to built-in
         return list(self.presets.keys())

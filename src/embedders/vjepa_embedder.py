@@ -504,7 +504,7 @@ class VJEPAEmbedder:
                 sample = tensor.flatten()[: min(100, tensor.numel())]
                 h.update(sample.detach().cpu().numpy().tobytes())
 
-        return h.hexdigest()[:16]
+        return h.hexdigest()
 
     def save_checkpoint(self, path: str = "artifacts/vjepa_checkpoint.pt"):
         """Save model checkpoint with metadata"""
@@ -882,8 +882,8 @@ class VJEPAEmbedder:
                         # frame_tensor only exists for TimeSformer
                         try:
                             del frame_tensor
-                        except:
-                            pass
+                        except Exception as e:
+                            logger.warning(f"Failed to delete frame_tensor: {e}")
                     gc.collect()
 
         # Calculate performance metrics

@@ -14,6 +14,7 @@ COVERAGE TARGETS:
 import math
 import os
 import secrets
+import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
@@ -207,6 +208,19 @@ class TestPathSecurityManager:
         assert not is_valid
         assert "outside allowed directories" in error.lower()
 
+    def test_validate_path_non_readable_file(self, temp_dir_with_files, monkeypatch):
+        """Test that unreadable files are rejected even when paths are valid."""
+        video_dir, test_file = temp_dir_with_files
+        manager = PathSecurityManager(allowed_base_dirs=[video_dir])
+
+        monkeypatch.setattr("src.security.backend_security.os.access", lambda *_: False)
+
+        is_valid, resolved, error = manager.validate_path(str(test_file))
+
+        assert not is_valid
+        assert resolved is None
+        assert "not readable" in error.lower()
+
     def test_validate_nonexistent_file(self, tmp_path):
         """Test validating non-existent file fails"""
         manager = PathSecurityManager(allowed_base_dirs=[tmp_path])
@@ -339,6 +353,49 @@ class TestUploadValidator:
                 filename=f"video{ext}", file_size=1000, file_content=None
             )
             assert is_valid, f"Extension {ext} should be valid"
+
+    def test_validate_upload_rejects_disallowed_mime(self, monkeypatch):
+        """Test MIME detection branch rejects disallowed content types."""
+
+        class _MagicStub:
+            def __init__(self, mime=True):
+                self.mime = mime
+
+            def from_buffer(self, buffer):
+                return "application/x-msdownload"
+
+        monkeypatch.setitem(sys.modules, "magic", MagicMock(Magic=_MagicStub))
+        config = SecurityConfig()
+        validator = UploadValidator(config)
+
+        is_valid, _, error = validator.validate_upload(
+            filename="video.mp4", file_size=1024, file_content=b"\x00" * 4096
+        )
+
+        assert not is_valid
+        assert "invalid content type" in error.lower()
+
+    def test_validate_upload_accepts_allowed_mime(self, monkeypatch):
+        """Test MIME detection branch accepts approved content types."""
+
+        class _MagicStub:
+            def __init__(self, mime=True):
+                self.mime = mime
+
+            def from_buffer(self, buffer):
+                return "video/mp4"
+
+        monkeypatch.setitem(sys.modules, "magic", MagicMock(Magic=_MagicStub))
+        config = SecurityConfig()
+        validator = UploadValidator(config)
+
+        is_valid, sanitized, error = validator.validate_upload(
+            filename="clip.mp4", file_size=2048, file_content=b"\x00" * 4096
+        )
+
+        assert is_valid
+        assert sanitized == "clip.mp4"
+        assert error is None
 
     def test_filename_sanitization(self, validator):
         """Test filename sanitization"""
@@ -592,9 +649,13 @@ class TestSecurityEdgeCases:
 
         assert not is_valid
 
-    def test_symlink_to_outside_directory(self, temp_dir_with_files, tmp_path):
+    def test_symlink_to_outside_directory(self, tmp_path):
         """Test symlink pointing outside allowed directory"""
-        video_dir, _ = temp_dir_with_files
+        video_dir = tmp_path / "videos"
+        video_dir.mkdir()
+
+        # Create allowed file to ensure directory not empty
+        (video_dir / "placeholder.mp4").write_text("placeholder")
 
         # Create file outside allowed dir
         outside_file = tmp_path / "secret.txt"
@@ -619,7 +680,7 @@ class TestJWTSecretValidatorAdvanced:
         """Test entropy calculation for various patterns"""
         # Low entropy patterns
         assert JWTSecretValidator._calculate_entropy("a" * 50) == 0.0
-        assert JWTSecretValidator._calculate_entropy("ab" * 25) < 50
+        assert JWTSecretValidator._calculate_entropy("ab" * 25) <= 50
         assert JWTSecretValidator._calculate_entropy("123" * 20) < 100
 
         # High entropy (random)

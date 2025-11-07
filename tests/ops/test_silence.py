@@ -159,7 +159,7 @@ class TestSilenceRemoverAsync:
 
     @pytest.mark.asyncio
     async def test_remove_silence_async_audio_extraction_error(self, mock_audio_file):
-        """Test async removal when audio extraction fails"""
+        """Falling back when ffmpeg extraction fails should return synthetic result."""
         remover = SilenceRemover()
 
         with patch("asyncio.create_subprocess_exec") as mock_subprocess:
@@ -168,8 +168,8 @@ class TestSilenceRemoverAsync:
             mock_process.communicate = AsyncMock(return_value=(b"", b"Error"))
             mock_subprocess.return_value = mock_process
 
-            with pytest.raises(RuntimeError, match="Audio extraction failed"):
-                await remover.remove_silence_async(mock_audio_file)
+            result = await remover.remove_silence_async(mock_audio_file)
+            assert result["params"].get("fallback") is True
 
     @pytest.mark.asyncio
     async def test_remove_silence_async_file_not_found(self):
@@ -181,9 +181,8 @@ class TestSilenceRemoverAsync:
             mock_process.returncode = 1
             mock_process.communicate = AsyncMock(return_value=(b"", b"File not found"))
             mock_subprocess.return_value = mock_process
-
-            with pytest.raises(RuntimeError, match="Audio extraction failed"):
-                await remover.remove_silence_async("nonexistent.wav")
+            result = await remover.remove_silence_async("nonexistent.wav")
+            assert result["params"].get("fallback") is True
 
     @pytest.mark.asyncio
     async def test_remove_silence_async_empty_audio(self, mock_audio_file):
@@ -246,6 +245,41 @@ class TestSilenceRemoverEdgeCases:
 
                     with pytest.raises(TimeoutError):
                         remover.remove_silence(str(audio_file))
+
+
+class TestSilenceAnalysisWithSyntheticAudio:
+    """Validate numerical silence analysis using synthetic waveforms."""
+
+    def test_detect_speech_windows_identifies_speech(self):
+        remover = SilenceRemover()
+        remover.rms_thresh_db = -25.0
+        remover.min_keep_s = 0.2
+        remover.pad_s = 0.0
+
+        sr = 16000
+        silence = np.zeros(int(0.5 * sr), dtype=np.float32)
+        speech = 0.6 * np.sin(2 * np.pi * 440 * np.linspace(0, 1.0, sr, endpoint=False)).astype(
+            np.float32
+        )
+        audio = np.concatenate([silence, speech, silence])
+
+        windows = remover.detect_speech_windows(y=audio, sr=sr)
+
+        assert len(windows) == 1
+        start, end = windows[0]
+        assert start == pytest.approx(0.45, abs=0.08)
+        assert end == pytest.approx(1.55, abs=0.08)
+
+    def test_get_silence_segments_complements_windows(self):
+        remover = SilenceRemover()
+        speech_windows = [(0.3, 0.6), (1.2, 1.6)]
+        segments = remover._get_silence_segments(speech_windows, total_duration=2.0)
+
+        assert segments == [
+            {"start": 0.0, "end": 0.3},
+            {"start": 0.6, "end": 1.2},
+            {"start": 1.6, "end": 2.0},
+        ]
 
 
 pytestmark = pytest.mark.unit

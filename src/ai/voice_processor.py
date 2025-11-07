@@ -11,7 +11,7 @@ Features:
 """
 
 import logging
-from typing import Dict, Optional
+from typing import Optional
 
 import numpy as np
 from scipy import signal
@@ -90,9 +90,7 @@ class VoiceProcessor:
             logger.error(f"Clarity enhancement failed: {e}")
             return audio
 
-    def reduce_noise(
-        self, audio: np.ndarray, noise_profile: Optional[np.ndarray] = None
-    ) -> np.ndarray:
+    def reduce_noise(self, audio: np.ndarray) -> np.ndarray:
         """
         Reduce background noise
 

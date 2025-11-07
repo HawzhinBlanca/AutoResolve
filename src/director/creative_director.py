@@ -2,8 +2,10 @@ import argparse
 import json
 import logging
 import os
+import sys
 import time
 from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 import av
 import numpy as np
@@ -17,6 +19,133 @@ from src.ops.openrouter import get_client
 from src.utils.memory import emit_metrics, rss_gb
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_MODULES: Sequence[str] = (
+    "narrative",
+    "emotion",
+    "rhythm",
+    "continuity",
+    "emphasis",
+)
+
+_MODULE_ATTRIBUTE_MAP = {
+    "narrative": "detect_story_beats",
+    "emotion": "analyze_tension",
+    "rhythm": "detect_pace",
+    "continuity": "detect_shot_boundaries",
+    "emphasis": "track_saliency",
+}
+
+
+def _resolve_module_callable(name: str) -> Callable[[str], Any]:
+    attr = _MODULE_ATTRIBUTE_MAP.get(name)
+    if not attr:
+        raise KeyError(f"Unsupported module: {name}")
+    return getattr(sys.modules[__name__], attr)
+
+
+def _get_video_duration(video_path: str) -> float:
+    try:
+        with av.open(video_path) as container:
+            if container.duration:
+                return container.duration / 1_000_000.0
+    except Exception as exc:  # pragma: no cover - logged and default used
+        logger.error(
+            "Failed to get video duration for %s: %s. Defaulting to 60.0s.", video_path, exc
+        )
+    return 60.0
+
+
+def _run_module(
+    name: str,
+    func: Callable[..., Any],
+    video_path: str,
+    duration_minutes: float,
+    *,
+    fps: Optional[float],
+    window: Optional[int],
+) -> Dict[str, Any]:
+    start = time.time()
+    try:
+        result = func(video_path, fps=fps, window=window)
+        elapsed = time.time() - start
+        return {
+            "result": result,
+            "timing": {"elapsed_s": elapsed, "sec_per_min": elapsed / max(duration_minutes, 1e-6)},
+        }
+    except Exception as exc:  # pragma: no cover - defensive path
+        logger.exception("Module %s failed for %s: %s", name, video_path, exc)
+        return {"result": {"error": str(exc)}, "timing": {"error": True}}
+
+
+def _collect_metadata(
+    video_path: str,
+    modules: Sequence[str],
+    timings: Dict[str, Dict[str, Any]],
+    duration_s: float,
+    *,
+    fps: Optional[float],
+    window: Optional[int],
+) -> Dict[str, Any]:
+    total_elapsed = sum(
+        timing.get("elapsed_s", 0.0) for timing in timings.values() if "elapsed_s" in timing
+    )
+    duration_min = duration_s / 60.0 if duration_s else 0.0
+    return {
+        "video_path": video_path,
+        "modules_run": list(modules),
+        "timings": timings,
+        "total_elapsed_s": total_elapsed,
+        "total_sec_per_min": (total_elapsed / duration_min) if duration_min > 0 else 0.0,
+        "peak_rss_gb": rss_gb(),
+        "fps": fps,
+        "window": window,
+    }
+
+
+def _augment_with_openrouter(
+    results: Dict[str, Any],
+    modules: Sequence[str],
+    duration_s: float,
+    config: Any,
+) -> None:
+    if not config or config.get("openrouter", "enabled", fallback="false").lower() != "true":
+        return
+
+    orc = get_client(config)
+    summary: Dict[str, Any] = {"duration_s": duration_s, "modules_run": list(modules)}
+
+    narrative = results.get("narrative", {})
+    if isinstance(narrative, dict) and "beats" in narrative:
+        summary["narrative_beats"] = len(narrative["beats"])
+
+    emotion = results.get("emotion", {})
+    if isinstance(emotion, dict) and "tension_peaks" in emotion:
+        summary["tension_peaks"] = emotion["tension_peaks"][:10]
+
+    rhythm = results.get("rhythm", {})
+    if isinstance(rhythm, dict) and "peaks" in rhythm:
+        summary["rhythm_peaks"] = rhythm["peaks"][:10]
+
+    enhanced_beats = orc.json_chat(
+        model=orc.narrative_model,
+        system="Label narrative beats using three-act structure",
+        user=json.dumps(summary),
+    )
+
+    if not enhanced_beats.get("_skipped"):
+        results["narrative_beats"] = enhanced_beats.get("beats", [])
+        results["openrouter_enhanced"] = True
+
+
+def _write_results(results: Dict[str, Any], output_path: Path) -> None:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("w") as handle:
+        serialisable = {}
+        for key, value in results.items():
+            serialisable[key] = value.__dict__ if hasattr(value, "__dict__") else value
+        json.dump(serialisable, handle, indent=2, default=str)
+
 
 # Blueprint3 Director Module - Creative Director
 # Orchestration of all director modules
@@ -36,138 +165,50 @@ def analyze_video(video_path: str, modules=None, fps=None, window=None, config=N
     Returns:
         Dictionary with results from all requested modules
     """
-    if modules is None:
-        modules = ["narrative", "emotion", "rhythm", "continuity", "emphasis"]
-
-    results = {}
-    timings = {}
-
-    # Get video duration for performance calculation
-    try:
-        with av.open(video_path) as container:
-            duration_s = container.duration / 1000000.0 if container.duration else 60.0
-    except Exception as e:
-        logger.error(f"Failed to get video duration for {video_path}: {e}. Defaulting to 60.0s.")
-        duration_s = 60.0  # Default to 1 minute
-
+    module_sequence = [
+        module for module in (modules or DEFAULT_MODULES) if module in _MODULE_ATTRIBUTE_MAP
+    ]
+    duration_s = _get_video_duration(video_path)
     duration_min = duration_s / 60.0
 
-    # Run each requested module
-    if "narrative" in modules:
-        start = time.time()
-        try:
-            results["narrative"] = detect_story_beats(video_path, fps=fps, window=window)
-            elapsed = time.time() - start
-            timings["narrative"] = {"elapsed_s": elapsed, "sec_per_min": elapsed / duration_min}
-        except Exception as e:
-            results["narrative"] = {"error": str(e)}
-            timings["narrative"] = {"error": True}
+    results: Dict[str, Any] = {}
+    timings: Dict[str, Dict[str, Any]] = {}
 
-    if "emotion" in modules:
-        start = time.time()
-        try:
-            results["emotion"] = analyze_tension(video_path, fps=fps, window=window)
-            elapsed = time.time() - start
-            timings["emotion"] = {"elapsed_s": elapsed, "sec_per_min": elapsed / duration_min}
-        except Exception as e:
-            results["emotion"] = {"error": str(e)}
-            timings["emotion"] = {"error": True}
+    for module_name in module_sequence:
+        func = _resolve_module_callable(module_name)
+        payload = _run_module(
+            module_name,
+            func,
+            video_path,
+            duration_min,
+            fps=fps,
+            window=window,
+        )
+        results[module_name] = payload["result"]
+        timings[module_name] = payload["timing"]
 
-    if "rhythm" in modules:
-        start = time.time()
-        try:
-            results["rhythm"] = detect_pace(video_path, fps=fps, window=window)
-            elapsed = time.time() - start
-            timings["rhythm"] = {"elapsed_s": elapsed, "sec_per_min": elapsed / duration_min}
-        except Exception as e:
-            results["rhythm"] = {"error": str(e)}
-            timings["rhythm"] = {"error": True}
+    metadata = _collect_metadata(
+        video_path,
+        module_sequence,
+        timings,
+        duration_s,
+        fps=fps,
+        window=window,
+    )
+    results["_metadata"] = metadata
 
-    if "continuity" in modules:
-        start = time.time()
-        try:
-            results["continuity"] = detect_shot_boundaries(video_path, fps=fps, window=window)
-            elapsed = time.time() - start
-            timings["continuity"] = {"elapsed_s": elapsed, "sec_per_min": elapsed / duration_min}
-        except Exception as e:
-            results["continuity"] = {"error": str(e)}
-            timings["continuity"] = {"error": True}
-
-    if "emphasis" in modules:
-        start = time.time()
-        try:
-            results["emphasis"] = track_saliency(video_path, fps=fps, window=window)
-            elapsed = time.time() - start
-            timings["emphasis"] = {"elapsed_s": elapsed, "sec_per_min": elapsed / duration_min}
-        except Exception as e:
-            results["emphasis"] = {"error": str(e)}
-            timings["emphasis"] = {"error": True}
-
-    # Calculate aggregate performance
-    total_elapsed = sum(t.get("elapsed_s", 0) for t in timings.values() if "error" not in t)
-    total_sec_per_min = total_elapsed / duration_min if duration_min > 0 else 0
-
-    # Add metadata
-    results["_metadata"] = {
-        "video_path": video_path,
-        "modules_run": modules,
-        "timings": timings,
-        "total_elapsed_s": total_elapsed,
-        "total_sec_per_min": total_sec_per_min,
-        "peak_rss_gb": rss_gb(),
-        "fps": fps,
-        "window": window,
-    }
-
-    # Emit telemetry
     emit_metrics(
         "director_analysis",
         {
-            "modules": len(modules),
-            "total_elapsed_s": total_elapsed,
-            "sec_per_min": total_sec_per_min,
-            "peak_rss_gb": rss_gb(),
+            "modules": len(module_sequence),
+            "total_elapsed_s": metadata["total_elapsed_s"],
+            "sec_per_min": metadata["total_sec_per_min"],
+            "peak_rss_gb": metadata["peak_rss_gb"],
         },
     )
 
-    # NEW: OpenRouter augmentation (if enabled)
-    if config and config.get("openrouter", "enabled", fallback="false").lower() == "true":
-        orc = get_client(config)
-
-        # Prepare compact summary for augmentation
-        summary = {"duration_s": duration_s, "modules_run": modules}
-
-        # Add key data from each module
-        if "narrative" in results and "beats" in results["narrative"]:
-            summary["narrative_beats"] = len(results["narrative"]["beats"])
-        if "emotion" in results and "tension_peaks" in results["emotion"]:
-            summary["tension_peaks"] = results["emotion"]["tension_peaks"][:10]
-        if "rhythm" in results and "peaks" in results["rhythm"]:
-            summary["rhythm_peaks"] = results["rhythm"]["peaks"][:10]
-
-        # Get narrative beats using OpenRouter
-        enhanced_beats = orc.json_chat(
-            model=orc.narrative_model,
-            system="Label narrative beats using three-act structure",
-            user=json.dumps(summary),
-        )
-
-        if not enhanced_beats.get("_skipped"):
-            results["narrative_beats"] = enhanced_beats.get("beats", [])
-            results["openrouter_enhanced"] = True
-
-    # Save results to artifacts
-    os.makedirs("artifacts", exist_ok=True)
-    results_file = "artifacts/director_results.json"
-    with open(results_file, "w") as f:
-        # Convert dataclass to dict for JSON serialization
-        json_results = {}
-        for key, value in results.items():
-            if hasattr(value, "__dict__"):
-                json_results[key] = value.__dict__
-            else:
-                json_results[key] = value
-        json.dump(json_results, f, indent=2, default=str)
+    _augment_with_openrouter(results, module_sequence, duration_s, config)
+    _write_results(results, Path("artifacts") / "director_results.json")
 
     return results
 
@@ -176,165 +217,186 @@ def analyze_video(video_path: str, modules=None, fps=None, window=None, config=N
 analyze_footage = analyze_video
 
 
-def make_creative_decisions(results):
-    """Make creative decisions based on real analysis results"""
-    import numpy as np
+def _decisions_from_tension_curve(tension_curve: List) -> List[Dict[str, Any]]:
+    """Generate creative decisions from a tension curve."""
+    decisions: List[Dict[str, Any]] = []
+    filtered = [
+        peak for peak in tension_curve if isinstance(peak, (list, tuple)) and len(peak) >= 2
+    ]
+    if not filtered:
+        return decisions
 
-    decisions = []
+    times = [float(peak[0]) for peak in filtered]
+    values = np.array([float(peak[1]) for peak in filtered])
+    mean_tension = float(np.mean(values))
+    std_tension = float(np.std(values))
 
-    # Process real emotion data with statistical analysis
-    if "emotion" in results and isinstance(results["emotion"], dict):
-        # Extract tension data - could be peaks or curve
-        tension_peaks = results["emotion"].get("tension_peaks", [])
-        tension_curve = results["emotion"].get("tension_curve", [])
-
-        if tension_curve:
-            # Analyze the full tension curve statistically
-            times = [t[0] for t in tension_curve]
-            values = np.array([t[1] for t in tension_curve])
-
-            if len(values) > 0:
-                mean_tension = np.mean(values)
-                std_tension = np.std(values)
-
-                # Find statistically significant peaks
-                for i, (time, value) in enumerate(tension_curve):
-                    z_score = (value - mean_tension) / std_tension if std_tension > 0 else 0
-
-                    if z_score > 2.0:  # Very high tension (2+ std deviations)
-                        decisions.append(
-                            {
-                                "time": float(time),
-                                "action": "slow_motion",
-                                "duration": min(2.0, 0.5 * z_score),
-                                "reason": "extreme_tension_peak",
-                                "confidence": min(1.0, z_score / 3.0),
-                                "z_score": float(z_score),
-                            }
-                        )
-                    elif z_score > 1.5:  # High tension
-                        decisions.append(
-                            {
-                                "time": float(time),
-                                "action": "emphasis",
-                                "intensity": "high",
-                                "reason": "tension_peak",
-                                "confidence": (z_score - 1.5) / 0.5,
-                                "z_score": float(z_score),
-                            }
-                        )
-        elif tension_peaks:
-            # Process discrete peaks
-            for peak in tension_peaks:
-                if isinstance(peak, (list, tuple)) and len(peak) >= 2:
-                    time, intensity = peak[0], peak[1]
-                    decisions.append(
-                        {
-                            "time": float(time),
-                            "action": "emphasis",
-                            "intensity": float(intensity),
-                            "reason": "tension_peak",
-                            "confidence": min(1.0, float(intensity)),
-                        }
-                    )
-
-    # Process real rhythm data with beat pattern analysis
-    if "rhythm" in results and isinstance(results["rhythm"], dict):
-        peaks = results["rhythm"].get("peaks", [])
-        beat_times = results["rhythm"].get("beat_times", [])
-        tempo = results["rhythm"].get("tempo", 0)
-
-        if beat_times and len(beat_times) > 1:
-            # Analyze beat intervals for rhythm patterns
-            intervals = np.diff(beat_times)
-
-            for i in range(1, len(beat_times)):
-                interval = beat_times[i] - beat_times[i - 1]
-
-                # Fast cutting for rapid beats
-                if interval < 0.5 and tempo > 120:
-                    decisions.append(
-                        {
-                            "time": float(beat_times[i]),
-                            "action": "quick_cut",
-                            "interval": float(interval),
-                            "reason": "fast_rhythm",
-                            "tempo": float(tempo),
-                            "confidence": 0.8,
-                        }
-                    )
-                # Hold shots for slow beats
-                elif interval > 2.0 and tempo < 80:
-                    decisions.append(
-                        {
-                            "time": float(beat_times[i]),
-                            "action": "hold_shot",
-                            "duration": float(interval),
-                            "reason": "slow_rhythm",
-                            "tempo": float(tempo),
-                            "confidence": 0.7,
-                        }
-                    )
-                # Sync cuts to beat
-                elif 0.5 <= interval <= 2.0:
-                    decisions.append(
-                        {
-                            "time": float(beat_times[i]),
-                            "action": "beat_cut",
-                            "reason": "rhythm_sync",
-                            "tempo": float(tempo),
-                            "confidence": 0.9,
-                        }
-                    )
-
-    # Process continuity data for scene transitions
-    if "continuity" in results and isinstance(results["continuity"], dict):
-        cuts = results["continuity"].get("cuts", [])
-        transitions = results["continuity"].get("transitions", [])
-
-        for cut_time in cuts:
+    for time_val, value in zip(times, values):
+        z_score = (value - mean_tension) / std_tension if std_tension > 0 else 0.0
+        if z_score > 2.0:
             decisions.append(
                 {
-                    "time": float(cut_time),
-                    "action": "scene_transition",
-                    "type": "cut",
-                    "reason": "shot_boundary",
-                    "confidence": 1.0,
+                    "time": float(time_val),
+                    "action": "slow_motion",
+                    "duration": min(2.0, 0.5 * z_score),
+                    "reason": "extreme_tension_peak",
+                    "confidence": min(1.0, z_score / 3.0),
+                    "z_score": float(z_score),
                 }
             )
-
-    # Process emphasis/saliency data
-    if "emphasis" in results and isinstance(results["emphasis"], dict):
-        saliency_peaks = results["emphasis"].get("peaks", [])
-
-        for peak in saliency_peaks:
-            if isinstance(peak, (list, tuple)) and len(peak) >= 2:
-                time, saliency = peak[0], peak[1]
-                if saliency > 0.7:  # High saliency threshold
-                    decisions.append(
-                        {
-                            "time": float(time),
-                            "action": "zoom_in",
-                            "saliency": float(saliency),
-                            "reason": "high_visual_interest",
-                            "confidence": float(saliency),
-                        }
-                    )
-
-    # Sort decisions by time and remove duplicates
-    decisions.sort(key=lambda x: x["time"])
-
-    # Merge nearby decisions (within 0.5 seconds)
-    if decisions:
-        merged = [decisions[0]]
-        for decision in decisions[1:]:
-            if decision["time"] - merged[-1]["time"] > 0.5:
-                merged.append(decision)
-            elif decision["confidence"] > merged[-1]["confidence"]:
-                merged[-1] = decision  # Replace with higher confidence decision
-        decisions = merged
-
+        elif z_score > 1.5:
+            decisions.append(
+                {
+                    "time": float(time_val),
+                    "action": "emphasis",
+                    "intensity": "high",
+                    "reason": "tension_peak",
+                    "confidence": (z_score - 1.5) / 0.5,
+                    "z_score": float(z_score),
+                }
+            )
     return decisions
+
+
+def _decisions_from_tension_peaks(tension_peaks: List) -> List[Dict[str, Any]]:
+    """Generate creative decisions from tension peaks."""
+    decisions: List[Dict[str, Any]] = []
+    for peak in tension_peaks:
+        if isinstance(peak, (list, tuple)) and len(peak) >= 2:
+            time_val, intensity = float(peak[0]), float(peak[1])
+            decisions.append(
+                {
+                    "time": time_val,
+                    "action": "emphasis",
+                    "intensity": intensity,
+                    "reason": "tension_peak",
+                    "confidence": min(1.0, intensity),
+                }
+            )
+    return decisions
+
+
+def _decisions_from_emotion(emotion: Any) -> List[Dict[str, Any]]:
+    if not isinstance(emotion, dict):
+        return []
+    decisions: List[Dict[str, Any]] = []
+    tension_curve = emotion.get("tension_curve", [])
+    tension_peaks = emotion.get("tension_peaks", [])
+
+    if tension_curve:
+        decisions.extend(_decisions_from_tension_curve(tension_curve))
+    elif tension_peaks:
+        decisions.extend(_decisions_from_tension_peaks(tension_peaks))
+    return decisions
+
+
+def _decisions_from_rhythm(rhythm: Any) -> List[Dict[str, Any]]:
+    if not isinstance(rhythm, dict):
+        return []
+    beat_times = rhythm.get("beat_times", [])
+    tempo = float(rhythm.get("tempo", 0))
+    if not beat_times or len(beat_times) <= 1:
+        return []
+
+    decisions: List[Dict[str, Any]] = []
+    for previous, current in zip(beat_times[:-1], beat_times[1:]):
+        interval = float(current) - float(previous)
+        if interval < 0.5 and tempo > 120:
+            decisions.append(
+                {
+                    "time": float(current),
+                    "action": "quick_cut",
+                    "interval": interval,
+                    "reason": "fast_rhythm",
+                    "tempo": tempo,
+                    "confidence": 0.8,
+                }
+            )
+        elif interval > 2.0 and tempo < 80:
+            decisions.append(
+                {
+                    "time": float(current),
+                    "action": "hold_shot",
+                    "duration": interval,
+                    "reason": "slow_rhythm",
+                    "tempo": tempo,
+                    "confidence": 0.7,
+                }
+            )
+        elif 0.5 <= interval <= 2.0:
+            decisions.append(
+                {
+                    "time": float(current),
+                    "action": "beat_cut",
+                    "reason": "rhythm_sync",
+                    "tempo": tempo,
+                    "confidence": 0.9,
+                }
+            )
+    return decisions
+
+
+def _decisions_from_continuity(continuity: Any) -> List[Dict[str, Any]]:
+    if not isinstance(continuity, dict):
+        return []
+    decisions: List[Dict[str, Any]] = []
+    for cut_time in continuity.get("cuts", []):
+        decisions.append(
+            {
+                "time": float(cut_time),
+                "action": "scene_transition",
+                "type": "cut",
+                "reason": "shot_boundary",
+                "confidence": 1.0,
+            }
+        )
+    return decisions
+
+
+def _decisions_from_emphasis(emphasis: Any) -> List[Dict[str, Any]]:
+    if not isinstance(emphasis, dict):
+        return []
+    decisions: List[Dict[str, Any]] = []
+    for peak in emphasis.get("peaks", []):
+        if isinstance(peak, (list, tuple)) and len(peak) >= 2:
+            time_val, saliency = float(peak[0]), float(peak[1])
+            if saliency > 0.7:
+                decisions.append(
+                    {
+                        "time": time_val,
+                        "action": "zoom_in",
+                        "saliency": saliency,
+                        "reason": "high_visual_interest",
+                        "confidence": saliency,
+                    }
+                )
+    return decisions
+
+
+def _merge_decisions(decisions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    if not decisions:
+        return []
+    merged = [decisions[0]]
+    for decision in decisions[1:]:
+        last_time = merged[-1]["time"]
+        if decision["time"] - last_time > 0.5:
+            merged.append(decision)
+        elif decision.get("confidence", 0) > merged[-1].get("confidence", 0):
+            merged[-1] = decision
+    return merged
+
+
+def make_creative_decisions(results: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Make creative decisions based on real analysis results."""
+
+    decisions: List[Dict[str, Any]] = []
+    decisions.extend(_decisions_from_emotion(results.get("emotion")))
+    decisions.extend(_decisions_from_rhythm(results.get("rhythm")))
+    decisions.extend(_decisions_from_continuity(results.get("continuity")))
+    decisions.extend(_decisions_from_emphasis(results.get("emphasis")))
+
+    decisions.sort(key=lambda decision: decision["time"])
+    return _merge_decisions(decisions)
 
 
 def evaluate_director_quality(results, annotations=None):
@@ -397,7 +459,8 @@ def evaluate_director_quality(results, annotations=None):
             for it in ann_intervals:
                 try:
                     gold.append([float(it[0]), float(it[1])])
-                except Exception:
+                except Exception as e:
+                    logger.warning(f"Skipping invalid annotation interval: {it}, error: {e}")
                     continue
 
         tp = 0
@@ -591,62 +654,3 @@ def continuity_between(shotA, shotB):
         "factors": factors,
         "confidence": float(len(factors) / 4.0),  # Confidence based on available features
     }
-
-
-def main():
-    """Main entry point for creative director"""
-    parser = argparse.ArgumentParser(description="Creative Director Analysis")
-    parser.add_argument("--video", required=True, help="Video file path")
-    parser.add_argument("--out", required=True, help="Output JSON path")
-    args = parser.parse_args()
-
-    # Analyze video
-    analysis = analyze_video(args.video)
-    decisions = make_creative_decisions(analysis)
-    print("\nCreative Decisions:")
-    for decision in decisions:
-        print(f"- {decision}")
-
-    # Save results
-    with open(args.out, "w") as f:
-        json.dump(analysis, f, indent=2)
-
-    logger.info(f"✓ Analysis saved to {args.out}")
-    return 0
-
-
-if __name__ == "__main__":
-    """CLI entry point for director-analyze target"""
-    parser = argparse.ArgumentParser(description="Analyze video with director modules")
-    parser.add_argument("--video", required=True, help="Video file path")
-    parser.add_argument("--out", required=True, help="Output JSON path")
-    parser.add_argument("--modules", nargs="+", help="Modules to run")
-
-    args = parser.parse_args()
-
-    # Run analysis
-    results = analyze_footage(args.video, modules=args.modules)
-
-    # Save results
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-
-    # Convert dataclasses to dicts for JSON serialization
-    def make_serializable(obj):
-        if hasattr(obj, "__dataclass_fields__"):
-            return {k: make_serializable(v) for k, v in obj.__dict__.items()}
-        elif isinstance(obj, dict):
-            return {k: make_serializable(v) for k, v in obj.items()}
-        elif isinstance(obj, list):
-            return [make_serializable(item) for item in obj]
-        elif isinstance(obj, np.ndarray):
-            return obj.tolist()
-        elif isinstance(obj, (float, np.floating)) and np.isnan(obj):
-            return None
-        return obj
-
-    serializable_results = make_serializable(results)
-
-    with open(args.out, "w") as f:
-        json.dump(serializable_results, f, indent=2)
-
-    logger.info(f"Director analysis saved to {args.out}")

@@ -13,10 +13,16 @@ FEATURES:
 import json
 import logging
 import os
+import re
 from datetime import timedelta
 from typing import Any, Dict, Optional
 
 logger = logging.getLogger(__name__)
+
+
+def sanitize_redis_url(url: str) -> str:
+    """Remove password from Redis URL for logging"""
+    return re.sub(r":([^@]+)@", ":***@", url)
 
 
 class RedisTokenStore:
@@ -54,9 +60,21 @@ class RedisTokenStore:
         # Try to initialize Redis
         try:
             self._initialize_redis()
-            logger.info(f"✓ Redis token store initialized: {self.redis_url}")
+            logger.info(f"✓ Redis token store initialized: {sanitize_redis_url(self.redis_url)}")
         except Exception as e:
-            logger.warning(f"Redis not available, falling back to in-memory storage: {e}")
+            # PRODUCTION FIX: Fail hard in production if Redis unavailable
+            environment = os.getenv("AUTORESOLVE_ENV", "dev").lower()
+            if environment in {"prod", "production"}:
+                logger.critical(f"Redis is REQUIRED in production but unavailable: {e}")
+                raise RuntimeError(
+                    f"Redis token store required in production environment. "
+                    f"Ensure Redis is running and REDIS_URL is correctly configured. Error: {e}"
+                )
+
+            # Only allow fallback in development
+            logger.warning(
+                f"⚠️  Redis not available, falling back to in-memory storage (DEV ONLY): {e}"
+            )
             self._enabled = False
             self._fallback_store: Dict[str, Dict[str, Any]] = {}
 

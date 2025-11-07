@@ -81,9 +81,11 @@ class TestMmr:
     def test_mmr_empty(self):
         """Test MMR with empty inputs"""
         assert mmr([], []) == []
-        assert mmr([{"emb": np.array([1, 0]), "score": 0.5}], []) == [
-            {"emb": np.array([1, 0]), "score": 0.5}
-        ]
+
+        result = mmr([{"emb": np.array([1, 0]), "score": 0.5}], [])
+        assert len(result) == 1
+        assert result[0]["score"] == 0.5
+        assert np.array_equal(result[0]["emb"], np.array([1, 0]))
 
 
 class TestRetrievalScore:

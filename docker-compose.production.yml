@@ -14,8 +14,8 @@ services:
       - "8000:8000"
 
     environment:
-      - API_KEY=${API_KEY:-production-secret-key}
-      - JWT_SECRET=${JWT_SECRET:-jwt-secret-key}
+      - API_KEY=${API_KEY}
+      - JWT_SECRET=${JWT_SECRET}
       - BACKEND_PORT=8000
       - PYTHONPATH=/app/src
       - EXPORT_DIR=/app/exports

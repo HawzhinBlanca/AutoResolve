@@ -8,7 +8,6 @@ import hashlib
 import json
 import logging
 import os
-import shutil
 import sqlite3
 import subprocess
 import threading
@@ -17,10 +16,9 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import cv2
-import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -404,8 +402,10 @@ class ProxyGenerator:
                         parts = time_str.split(":")
                         seconds = float(parts[0]) * 3600 + float(parts[1]) * 60 + float(parts[2])
                         progress_callback(seconds)
-                    except:
-                        pass
+                    except Exception as e:
+                        logger.warning(
+                            f"Failed to parse FFmpeg progress line: {line.strip()}, error: {e}"
+                        )
 
             process.wait()
 
@@ -528,7 +528,7 @@ class ProxyWorkflowManager:
             settings = ProxySettings()
 
         # Generate proxy ID and path
-        proxy_id = hashlib.md5(f"{file_path}_{datetime.now().isoformat()}".encode()).hexdigest()
+        proxy_id = hashlib.sha256(f"{file_path}_{datetime.now().isoformat()}".encode()).hexdigest()
 
         proxy_filename = f"{proxy_id}_{Path(file_path).stem}_proxy.mp4"
         proxy_path = self.proxy_dir / proxy_filename

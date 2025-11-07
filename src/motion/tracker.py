@@ -8,8 +8,7 @@ import json
 import logging
 from dataclasses import dataclass
 from enum import Enum
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -584,29 +583,3 @@ class MotionTrackingSystem:
             json.dump(data, f, indent=2)
 
         logger.info(f"Tracking data saved: {output_path}")
-
-
-# Example usage
-if __name__ == "__main__":
-    # Initialize system
-    tracker = MotionTrackingSystem()
-
-    # Track object
-    motion_path = tracker.track_object(
-        "/Users/hawzhin/Videos/test_30s.mp4",
-        roi=(100, 100, 200, 200),  # x, y, width, height
-        method=TrackingMethod.OPTICAL_FLOW,
-        output_path="/tmp/tracking_data.json",
-    )
-
-    print(f"✅ Tracked {len(motion_path.points)} points")
-
-    # Stabilize video
-    success = tracker.stabilize_video(
-        "/Users/hawzhin/Videos/test_30s.mp4",
-        "/tmp/stabilized_output.mp4",
-        mode=StabilizationMode.SMOOTH,
-    )
-
-    if success:
-        print("✅ Video stabilized successfully")

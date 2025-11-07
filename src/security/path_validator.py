@@ -30,6 +30,7 @@ import errno
 import logging
 import os
 import re
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from stat import S_ISREG
@@ -200,7 +201,8 @@ class PathValidator:
             os.environ["AUTORESOLVE_BASE_DIR"] = "/app"
             validator = PathValidator()  # Uses /app/uploads, /app/videos, etc.
         """
-        self.strict_mode = strict_mode
+        environment = os.getenv("AUTORESOLVE_ENV", "dev").lower()
+        self.strict_mode = strict_mode and environment in {"prod", "production"}
         self.allow_symlinks = allow_symlinks
         self.allowed_roots: List[Path] = []
 
@@ -245,7 +247,7 @@ class PathValidator:
 
         for root_str in roots_list:
             try:
-                root_path = Path(root_str).expanduser().resolve()
+                root_path = Path(root_str).expanduser().resolve(strict=False)
 
                 # Validate path is absolute
                 if not root_path.is_absolute():
@@ -254,14 +256,17 @@ class PathValidator:
 
                 # Check if path exists
                 if not root_path.exists():
-                    error_msg = f"Media root does not exist: {root_path}"
-                    if self.strict_mode:
-                        validation_errors.append(error_msg)
-                    else:
-                        logger.warning(error_msg)
-                        # In non-strict mode, still add it (might be created later)
-                        self.allowed_roots.append(root_path)
-                    continue
+                    try:
+                        root_path.mkdir(parents=True, exist_ok=True)
+                        logger.info(f"Created missing media root: {root_path}")
+                    except Exception as create_error:
+                        error_msg = f"Media root does not exist: {root_path}"
+                        if self.strict_mode:
+                            validation_errors.append(error_msg)
+                        else:
+                            logger.warning(f"{error_msg} ({create_error})")
+                            self.allowed_roots.append(root_path)
+                        continue
 
                 # Check if path is accessible
                 if not os.access(root_path, os.R_OK):
@@ -361,6 +366,7 @@ class PathValidator:
             str(base_dir / "media"),
             str(base_dir / "tests" / "fixtures"),
             str(base_dir / "assets"),
+            tempfile.gettempdir(),
         ]
 
         logger.debug(f"Generated {len(default_roots)} default media roots from base: {base_dir}")
