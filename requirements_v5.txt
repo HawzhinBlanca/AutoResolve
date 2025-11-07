@@ -12,7 +12,7 @@ open-clip-torch==2.24.*
 sentence-transformers==3.0.*  # Semantic text embeddings
 
 # Computer Vision / Media Processing
-pillow==10.3.*
+pillow==12.0.*
 av==12.*
 opencv-python==4.10.*  # Face detection and framing
 opencv-contrib-python==4.10.*  # Advanced CV algorithms
