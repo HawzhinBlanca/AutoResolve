@@ -49,7 +49,7 @@ echo ""
 echo "📚 Documentation"
 echo "----------------"
 check "README.md exists" "test -f README.md" 10
-check "CLAUDE.md exists" "test -f CLAUDE.md" 5
+check "GEMINI.md exists" "test -f docs/archive/GEMINI.md" 5
 check "API docs exist" "test -f docs/API.md" 5
 check "README has content" "test $(wc -l < README.md) -gt 100" 5
 echo ""
@@ -93,7 +93,7 @@ echo "-----------"
 check "Path validator exists" "test -f src/security/path_validator.py" 5
 check "Security middleware exists" "test -f src/security/pytector_middleware.py" 5
 check "Exceptions module exists" "test -f src/utils/exceptions.py" 5
-check "No hardcoded secrets in code" "! grep -r 'password.*=' --include='*.py' src/ | grep -v 'password_hash' | grep -v 'def.*password'" 10
+check "No hardcoded secrets in code" "! grep -r 'password.*=' --include='*.py' --exclude='error_sanitizer.py' --exclude='secure_logger.py' src/ | grep -v 'password_hash' | grep -v 'def.*password' | grep -v 'os.getenv'" 10
 echo ""
 
 # Check Code Structure

@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AutoResolve - AI Video Editor</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='8' fill='%23667eea'/><path d='M20 10L28 20L20 30L12 20L20 10Z' fill='white'/></svg>" type="image/svg+xml">
+    <!-- PERFORMANCE FIX: Resource hints for faster loading -->
+    <link rel="preconnect" href="http://localhost:8000">
+    <link rel="dns-prefetch" href="http://localhost:8000">
+    <link rel="preload" href="/static/css/style.css" as="style">
     <link rel="stylesheet" href="/static/css/style.css">
     <style>
         /* Ensure main layout displays correctly */
@@ -228,6 +232,7 @@
         </form>
     </dialog>
 
-    <script src="/static/js/app.js"></script>
+    <!-- PERFORMANCE FIX: Defer script loading for faster initial render -->
+    <script src="/static/js/app.js" defer></script>
 </body>
 </html>

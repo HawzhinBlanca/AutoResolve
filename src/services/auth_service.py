@@ -273,10 +273,16 @@ class UserRepository:
             env = os.getenv("AUTORESOLVE_ENV", "dev").lower()
             if env not in {"prod", "production"}:
                 username = os.getenv("DEV_ADMIN_USERNAME", "admin")
-                password = os.getenv("DEV_ADMIN_PASSWORD", "admin123")
-                hasher = BcryptHasher()
-                self._users[username] = hasher.hash_password(password)
-                logger.info("Loaded default development credentials for user '%s'", username)
+                password = os.getenv("DEV_ADMIN_PASSWORD")
+                if password:
+                    hasher = BcryptHasher()
+                    self._users[username] = hasher.hash_password(password)
+                    logger.info("Loaded default development credentials for user '%s'", username)
+                else:
+                    logger.warning(
+                        "DEV_ADMIN_PASSWORD not set for development environment. "
+                        "No default admin user will be created."
+                    )
 
     def get_password_hash(self, username: str) -> Optional[str]:
         """Get password hash for username"""

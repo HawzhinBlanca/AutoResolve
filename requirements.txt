@@ -21,7 +21,7 @@ numpy==1.26.4
 scipy==1.11.4  # Signal processing for multi-cam sync
 
 # Audio Processing / Transcription
-faster-whisper==1.0.1
+faster-whisper==1.2.1
 librosa==0.10.1  # Beat detection and music analysis
 soundfile==0.12.1
 pyloudnorm==0.1.1
@@ -46,7 +46,7 @@ aiohttp==3.9.5
 openai==1.30.1
 
 # Security
-pytector==0.2.1
+pytector==0.2.0
 bcrypt==4.1.3
 PyJWT==2.8.0
 python-magic==0.4.27

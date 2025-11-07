@@ -24,6 +24,7 @@ import hashlib
 import json
 import logging
 import time
+from collections import OrderedDict
 from contextlib import contextmanager
 from typing import Any, Callable, Dict, List, Optional, TypeVar
 
@@ -31,9 +32,14 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 
-# In-memory query cache (can be replaced with Redis in production)
-_query_cache: Dict[str, tuple[Any, float]] = {}
+# PERFORMANCE FIX: Use OrderedDict for LRU cache eviction
+# Prevents unbounded memory growth
+MAX_CACHE_SIZE = 1000  # Maximum cache entries
+_query_cache: OrderedDict[str, tuple[Any, float]] = OrderedDict()
 _cache_ttl: float = 60.0  # 60 seconds default TTL
+
+# Cache statistics
+_cache_stats = {"hits": 0, "misses": 0, "evictions": 0}
 
 # Slow query threshold (in seconds)
 SLOW_QUERY_THRESHOLD = 0.1  # 100ms
@@ -86,6 +92,9 @@ def cache_query_result(
         cached_result, cached_time = _query_cache[cache_key]
         if current_time - cached_time < ttl:
             logger.debug(f"Cache HIT for key: {cache_key}")
+            # Move to end (mark as recently used for LRU)
+            _query_cache.move_to_end(cache_key)
+            _cache_stats["hits"] += 1
             return cached_result
         else:
             # Cache expired
@@ -94,9 +103,18 @@ def cache_query_result(
 
     # Execute query
     logger.debug(f"Cache MISS for key: {cache_key}")
+    _cache_stats["misses"] += 1
     result = query_func()
 
-    # Store in cache
+    # PERFORMANCE FIX: LRU eviction if cache too large
+    if len(_query_cache) >= MAX_CACHE_SIZE:
+        # Remove oldest entry (LRU)
+        oldest_key = next(iter(_query_cache))
+        del _query_cache[oldest_key]
+        _cache_stats["evictions"] += 1
+        logger.debug(f"Cache eviction: removed oldest entry {oldest_key}")
+
+    # Store in cache (adds to end)
     _query_cache[cache_key] = (result, current_time)
 
     return result
@@ -117,6 +135,19 @@ def clear_query_cache(pattern: Optional[str] = None):
         for key in keys_to_remove:
             del _query_cache[key]
         logger.info(f"Cleared {len(keys_to_remove)} cache entries matching '{pattern}'")
+
+
+def get_cache_hit_rate() -> float:
+    """
+    Get cache hit rate
+
+    Returns:
+        Hit rate as float (0.0 to 1.0)
+    """
+    total = _cache_stats["hits"] + _cache_stats["misses"]
+    if total == 0:
+        return 0.0
+    return _cache_stats["hits"] / total
 
 
 @contextmanager
@@ -225,11 +256,20 @@ def get_cache_stats() -> Dict[str, Any]:
         1 for _, cached_time in _query_cache.values() if current_time - cached_time < _cache_ttl
     )
 
+    total_requests = _cache_stats["hits"] + _cache_stats["misses"]
+    hit_rate = get_cache_hit_rate()
+
     return {
         "total_entries": len(_query_cache),
         "valid_entries": valid_entries,
         "expired_entries": len(_query_cache) - valid_entries,
         "cache_ttl": _cache_ttl,
+        "max_size": MAX_CACHE_SIZE,
+        "hits": _cache_stats["hits"],
+        "misses": _cache_stats["misses"],
+        "evictions": _cache_stats["evictions"],
+        "hit_rate": hit_rate,
+        "total_requests": total_requests,
     }
 
 

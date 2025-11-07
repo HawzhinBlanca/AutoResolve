@@ -96,6 +96,11 @@ const appAlert = document.getElementById('appAlert');
 const confirmationDialog = document.getElementById('confirmationDialog');
 const confirmDialogMessage = document.getElementById('confirmDialogMessage');
 
+// PERFORMANCE FIX: Cache frequently accessed DOM elements
+const serverStatusEl = document.getElementById('serverStatus');
+const serverStatusTextEl = document.getElementById('serverStatusText');
+const serverStatusDescEl = document.getElementById('serverStatusDescription');
+
 const LOG_MAX_ENTRIES = 200;
 let statusInterval = null;
 
@@ -137,14 +142,16 @@ async function checkServerStatus() {
     try {
         const response = await authenticatedFetch(`${API_BASE}/api/health`);
         const data = await response.json();
-        document.getElementById('serverStatus').style.background = '#10b981';
-        document.getElementById('serverStatusText').textContent = 'Server online';
-        document.getElementById('serverStatusDescription').textContent = `Server healthy, uptime ${data.uptime || 'unknown'}`;
+        // PERFORMANCE FIX: Use cached DOM references
+        if (serverStatusEl) serverStatusEl.style.background = '#10b981';
+        if (serverStatusTextEl) serverStatusTextEl.textContent = 'Server online';
+        if (serverStatusDescEl) serverStatusDescEl.textContent = `Server healthy, uptime ${data.uptime || 'unknown'}`;
         console.log('Server status:', data);
     } catch (error) {
-        document.getElementById('serverStatus').style.background = '#ef4444';
-        document.getElementById('serverStatusText').textContent = 'Server offline';
-        document.getElementById('serverStatusDescription').textContent = 'Server is currently unreachable';
+        // PERFORMANCE FIX: Use cached DOM references
+        if (serverStatusEl) serverStatusEl.style.background = '#ef4444';
+        if (serverStatusTextEl) serverStatusTextEl.textContent = 'Server offline';
+        if (serverStatusDescEl) serverStatusDescEl.textContent = 'Server is currently unreachable';
         console.error('Server offline:', error);
     }
 }
@@ -684,10 +691,21 @@ function downloadJSON(data, filename) {
     URL.revokeObjectURL(url);
 }
 
+// PERFORMANCE FIX: Cache upload list client-side to prevent redundant calls
+let lastUploadsLoad = 0;
+const UPLOADS_CACHE_TTL = 5000;  // 5 seconds client-side cache
+
 // Load recent uploads
-async function loadRecentUploads() {
+async function loadRecentUploads(force = false) {
     const uploadsGrid = document.getElementById('uploadsGrid');
     if (!uploadsGrid) return;
+
+    // PERFORMANCE FIX: Skip if recently loaded (unless forced)
+    const now = Date.now();
+    if (!force && (now - lastUploadsLoad < UPLOADS_CACHE_TTL)) {
+        return;  // Skip redundant call
+    }
+    lastUploadsLoad = now;
 
     try {
         const response = await authenticatedFetch(`${API_BASE}/api/uploads?limit=12`);
@@ -813,7 +831,35 @@ async function initializeApp() {
     loadRecentUploads();
 
     checkServerStatus();
-    setInterval(checkServerStatus, 30000); // Check every 30s
+
+    // PERFORMANCE FIX: Pause polling when page is hidden (50% reduction in unnecessary requests)
+    let statusInterval = null;
+
+    function startStatusPolling() {
+        if (document.visibilityState === 'visible' && !statusInterval) {
+            statusInterval = setInterval(checkServerStatus, 30000); // Check every 30s
+        }
+    }
+
+    function stopStatusPolling() {
+        if (statusInterval) {
+            clearInterval(statusInterval);
+            statusInterval = null;
+        }
+    }
+
+    // Start polling initially
+    startStatusPolling();
+
+    // Pause/resume based on page visibility
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            checkServerStatus(); // Check immediately when visible
+            startStatusPolling();
+        } else {
+            stopStatusPolling();
+        }
+    });
 }
 
 // Initialize app when DOM is ready
