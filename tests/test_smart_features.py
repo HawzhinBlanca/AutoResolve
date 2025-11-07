@@ -6,32 +6,21 @@ Comprehensive tests for all smart features (Features 3-6)
 - Multi-Cam Sync
 """
 
-import pytest
-import numpy as np
-from unittest.mock import Mock, MagicMock, patch
 from pathlib import Path
+from unittest.mock import MagicMock, Mock, patch
 
-from src.audio.beat_detector import BeatDetector, Beat, BeatAnalysis, BeatDetectionError
-from src.ai.face_framing import (
-    FaceFramer,
-    Face,
-    FramingAnalysis,
-    Transform,
-    FaceFramingError,
-)
+import numpy as np
+import pytest
+
+from src.ai.face_framing import Face, FaceFramer, FaceFramingError, FramingAnalysis, Transform
+from src.audio.beat_detector import Beat, BeatAnalysis, BeatDetectionError, BeatDetector
 from src.director.chapter_generator import (
-    ChapterGenerator,
     Chapter,
-    ChapterTimeline,
     ChapterGenerationError,
+    ChapterGenerator,
+    ChapterTimeline,
 )
-from src.ops.multicam_sync import (
-    MultiCamSync,
-    CameraClip,
-    SyncResult,
-    MultiCamSyncError,
-)
-
+from src.ops.multicam_sync import CameraClip, MultiCamSync, MultiCamSyncError, SyncResult
 
 # ============================================================================
 # BEAT DETECTOR TESTS
@@ -285,9 +274,7 @@ class TestChapterGenerator:
             Chapter(start_time=60.0, end_time=90.0, title="Conclusion"),
         ]
 
-        timeline = ChapterTimeline(
-            chapters=chapters, total_duration=90.0, video_title="Test Video"
-        )
+        timeline = ChapterTimeline(chapters=chapters, total_duration=90.0, video_title="Test Video")
 
         formatted = timeline.format_youtube()
 

@@ -9,19 +9,19 @@ services:
     image: autoresolve:v3.2
     container_name: autoresolve-backend
     restart: unless-stopped
-    
+
     ports:
       - "8000:8000"
-    
+
     environment:
-      - API_KEY=${API_KEY:-production-secret-key}
-      - JWT_SECRET=${JWT_SECRET:-jwt-secret-key}
+      - API_KEY=${API_KEY}
+      - JWT_SECRET=${JWT_SECRET}
       - BACKEND_PORT=8000
       - PYTHONPATH=/app/src
       - EXPORT_DIR=/app/exports
       - TEMP_DIR=/app/temp
       - LOG_LEVEL=INFO
-      
+
     volumes:
       - ./exports:/app/exports
       - ./logs:/app/logs
@@ -29,14 +29,14 @@ services:
       - ./datasets:/app/datasets:ro
       - ./artifacts:/app/artifacts
       - ./temp:/app/temp
-    
+
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
-    
+
     deploy:
       resources:
         limits:
@@ -45,13 +45,13 @@ services:
         reservations:
           memory: 4G
           cpus: '2.0'
-    
+
     logging:
       driver: "json-file"
       options:
         max-size: "100m"
         max-file: "5"
-    
+
     networks:
       - autoresolve-network
 
@@ -60,19 +60,19 @@ services:
     image: nginx:alpine
     container_name: autoresolve-proxy
     restart: unless-stopped
-    
+
     ports:
       - "80:80"
       - "443:443"
-    
+
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
       - ./ssl:/etc/nginx/ssl:ro
-    
+
     depends_on:
       autoresolve-backend:
         condition: service_healthy
-    
+
     networks:
       - autoresolve-network
 
@@ -81,14 +81,14 @@ services:
     image: prom/prometheus:latest
     container_name: autoresolve-prometheus
     restart: unless-stopped
-    
+
     ports:
       - "9090:9090"
-    
+
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
-    
+
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
@@ -96,7 +96,7 @@ services:
       - '--web.console.templates=/etc/prometheus/consoles'
       - '--storage.tsdb.retention.time=30d'
       - '--web.enable-lifecycle'
-    
+
     networks:
       - autoresolve-network
 
@@ -104,19 +104,19 @@ services:
     image: grafana/grafana:latest
     container_name: autoresolve-grafana
     restart: unless-stopped
-    
+
     ports:
       - "3000:3000"
-    
+
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
       - GF_USERS_ALLOW_SIGN_UP=false
-    
+
     volumes:
       - grafana-data:/var/lib/grafana
       - ./monitoring/dashboards:/etc/grafana/provisioning/dashboards:ro
       - ./monitoring/datasources:/etc/grafana/provisioning/datasources:ro
-    
+
     networks:
       - autoresolve-network
 

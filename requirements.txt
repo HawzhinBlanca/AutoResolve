@@ -2,50 +2,78 @@
 # Python 3.12+ required
 
 # Deep Learning / ML
-torch==2.3.*
-transformers==4.42.*
-open-clip-torch==2.24.*
-sentence-transformers==3.0.*  # Semantic text embeddings for chapter generation
+torch==2.2.2
+torchaudio==2.2.2
+transformers==4.39.3
+sentence-transformers==2.5.1  # Semantic text embeddings for chapter generation
+peft==0.10.0
+open-clip-torch==2.20.0
 
 # Computer Vision / Media Processing
-pillow==10.3.*
-av==12.*
-opencv-python==4.10.*  # Face detection and framing
-opencv-contrib-python==4.10.*  # Advanced computer vision algorithms
+pillow==10.3.0  # Fixes CVE-2024-28219
+av==12.1.0
+opencv-python==4.9.0.80  # Face detection and framing
+opencv-contrib-python==4.9.0.80  # Advanced computer vision algorithms
+scikit-image==0.22.0
 
 # Scientific Computing
-numpy==1.26.*
-scipy==1.13.*  # Signal processing for multi-cam sync
+numpy==1.26.4
+scipy==1.11.4  # Signal processing for multi-cam sync
 
 # Audio Processing / Transcription
-faster-whisper==1.0.*
-librosa==0.10.*  # Beat detection and music analysis
+faster-whisper==1.2.1
+librosa==0.10.1  # Beat detection and music analysis
+soundfile==0.12.1
+pyloudnorm==0.1.1
 
 # Video Processing
-ffmpeg-python==0.2.*
+ffmpeg-python==0.2.0
 
 # Web Framework
-fastapi==0.111.*
-uvicorn[standard]==0.30.*
-pydantic==2.7.*
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+pydantic==2.7.4
+aiofiles==23.2.1
+python-multipart==0.0.9
+slowapi==0.1.8
 
-# HTTP Client
-httpx==0.27.*
+# HTTP Clients
+httpx==0.27.0
+requests==2.31.0
+aiohttp==3.9.5
+
+# AI Integrations
+openai==1.30.1
 
 # Security
-pytector==0.1.3
+pytector==0.2.0
+bcrypt==4.1.3
+PyJWT==2.8.0
+python-magic==0.4.27
 
 # AWS Integration
-boto3==1.34.*
+boto3==1.34.122
 
 # System Monitoring
-psutil==5.9.*
+psutil==5.9.8
 
 # Database (Production)
-psycopg2-binary==2.9.*
-sqlalchemy==2.0.*
-alembic==1.13.*  # Database migrations
+psycopg2-binary==2.9.9
+sqlalchemy==2.0.30
+alembic==1.13.1  # Database migrations
+tenacity==8.2.3  # Retry logic for database and external services
 
 # Cache (Production)
-redis==5.0.*
-hiredis==2.3.*  # Redis performance
+redis==5.0.4
+hiredis==2.3.2  # Redis performance
+aioredis==2.0.1
+
+# Messaging / Realtime
+websockets==12.0
+
+# Utilities
+PyYAML==6.0.1
+scikit-learn==1.4.2
+
+# Optional GPU acceleration (install the cupy build that matches your CUDA runtime)
+# cupy-cuda12x==12.2.0

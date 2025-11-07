@@ -10,6 +10,7 @@ from typing import Dict, List
 @dataclass
 class AutoCaptionConfig:
     """Auto Caption Generator Configuration"""
+
     enabled: bool = True
     default_language: str = "English"
     caption_preset: str = "Netflix"
@@ -21,6 +22,7 @@ class AutoCaptionConfig:
 @dataclass
 class FairlightConfig:
     """Fairlight Audio Automation Configuration"""
+
     enabled: bool = True
     default_preset: str = "YouTube"
     voice_isolation: bool = True
@@ -32,6 +34,7 @@ class FairlightConfig:
 @dataclass
 class SmartReframeConfig:
     """Smart Reframe Configuration"""
+
     enabled: bool = True
     target_aspect_ratios: List[str] = field(default_factory=lambda: ["16:9", "9:16", "1:1", "4:5"])
     face_tracking: bool = True
@@ -42,6 +45,7 @@ class SmartReframeConfig:
 @dataclass
 class TextBasedEditorConfig:
     """Text-Based Editor Configuration"""
+
     enabled: bool = True
     match_threshold: float = 0.85
     select_best_takes: bool = True
@@ -51,6 +55,7 @@ class TextBasedEditorConfig:
 @dataclass
 class ColorGradingConfig:
     """Color Grading Configuration"""
+
     enabled: bool = True
     auto_match: bool = True
     default_preset: str = "Cinematic"
@@ -60,18 +65,22 @@ class ColorGradingConfig:
 @dataclass
 class ExportQueueConfig:
     """Export Queue Manager Configuration"""
+
     enabled: bool = True
-    platforms: Dict[str, Dict] = field(default_factory=lambda: {
-        "youtube": {"format": "mp4", "codec": "h264", "quality": "high"},
-        "instagram": {"format": "mp4", "codec": "h264", "aspect": "1:1"},
-        "tiktok": {"format": "mp4", "codec": "h264", "aspect": "9:16"},
-        "twitter": {"format": "mp4", "codec": "h264", "max_duration": 140}
-    })
+    platforms: Dict[str, Dict] = field(
+        default_factory=lambda: {
+            "youtube": {"format": "mp4", "codec": "h264", "quality": "high"},
+            "instagram": {"format": "mp4", "codec": "h264", "aspect": "1:1"},
+            "tiktok": {"format": "mp4", "codec": "h264", "aspect": "9:16"},
+            "twitter": {"format": "mp4", "codec": "h264", "max_duration": 140},
+        }
+    )
 
 
 @dataclass
 class QualityAnalyzerConfig:
     """Quality Analyzer Configuration"""
+
     enabled: bool = True
     min_score: float = 80.0
     check_audio: bool = True
@@ -82,6 +91,7 @@ class QualityAnalyzerConfig:
 @dataclass
 class V5Configuration:
     """Complete V5.0 Configuration"""
+
     auto_caption: AutoCaptionConfig = field(default_factory=AutoCaptionConfig)
     fairlight: FairlightConfig = field(default_factory=FairlightConfig)
     smart_reframe: SmartReframeConfig = field(default_factory=SmartReframeConfig)

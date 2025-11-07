@@ -1,11 +1,13 @@
 # Blueprint3 Director Module - Emotion
 # Tension analysis: peaks, valleys, sustained
 
-import numpy as np
 import configparser
 import os
 from dataclasses import dataclass
 from typing import List, Tuple
+
+import numpy as np
+
 from src.embedders.vjepa_embedder import VJEPAEmbedder
 
 CFG = configparser.ConfigParser()

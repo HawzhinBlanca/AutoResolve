@@ -1,53 +1,56 @@
-"""Tests for export/ffmpeg_exporter.py"""
-import pytest
-import tempfile
 from pathlib import Path
-from unittest.mock import Mock, patch, MagicMock
+from typing import Any, Dict, List
+
+import pytest
+
 from src.export.ffmpeg_exporter import FFmpegExporter
 
 
-class TestFFmpegExporter:
-    """Test FFmpegExporter"""
-    
-    def test_initialization(self):
-        """Test exporter initialization"""
-        exporter = FFmpegExporter()
-        
-        assert exporter.ffmpeg_path
-        assert exporter.ffprobe_path
-    
-    def test_export_no_clips(self, tmp_path):
-        """Test export with no clips"""
-        exporter = FFmpegExporter()
-        output = tmp_path / "output.mp4"
-        
-        result = exporter.export_timeline_to_mp4([], str(output))
-        
-        assert result["status"] == "error"
-        assert "No valid clips" in result["error"]
-    
-    def test_export_with_clips(self, tmp_path):
-        """Test export with clips"""
-        exporter = FFmpegExporter()
-        
-        # Create mock clip file
-        clip = tmp_path / "clip.mp4"
-        clip.write_bytes(b"fake video")
-        
-        clips = [{"source_path": str(clip), "start_time": 0, "duration": 10}]
-        output = tmp_path / "output.mp4"
-        
-        with patch('src.export.ffmpeg_exporter.subprocess.run') as mock_run:
-            mock_run.return_value.returncode = 0
-            mock_run.return_value.stderr = ""
-            
-            with patch('tempfile.NamedTemporaryFile') as mock_temp:
-                mock_temp.return_value.__enter__.return_value.name = str(tmp_path / "concat.txt")
-                
-                result = exporter.export_timeline_to_mp4(clips, str(output))
-                
-                assert result["status"] == "success" or "error" in result
+class _FakeProcess:
+    def __init__(self, output_path: Path):
+        self._output_path = output_path
+        self.returncode = 0
+
+    def communicate(self) -> tuple[str, str]:
+        self._output_path.write_bytes(b"fake mp4 data")
+        return ("", "")
 
 
-pytestmark = pytest.mark.unit
+@pytest.mark.unit
+def test_export_timeline_success(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Exporter returns success when FFmpeg invocation reports status 0."""
 
+    source_clip = tmp_path / "clip.mp4"
+    source_clip.write_bytes(b"source")
+
+    exporter = FFmpegExporter()
+    output_path = tmp_path / "output.mp4"
+
+    def fake_popen(cmd: List[str], **_: Any) -> _FakeProcess:
+        # Last argument is the output path in the generated command.
+        return _FakeProcess(Path(cmd[-1]))
+
+    monkeypatch.setattr("subprocess.Popen", fake_popen)
+
+    result = exporter.export_timeline_to_mp4(
+        [{"source_path": str(source_clip), "start_time": 0, "duration": 1}],
+        str(output_path),
+    )
+
+    assert result["status"] == "success"
+    assert output_path.exists()
+    assert result["clips_exported"] == 1
+
+
+@pytest.mark.unit
+def test_export_timeline_no_valid_clips(tmp_path: Path) -> None:
+    """Exporter surfaces an error when clip paths are missing."""
+
+    exporter = FFmpegExporter()
+    result = exporter.export_timeline_to_mp4(
+        [{"source_path": str(tmp_path / "missing.mp4")}],
+        str(tmp_path / "out.mp4"),
+    )
+
+    assert result["status"] == "error"
+    assert "No valid clips" in result["error"]

@@ -5,8 +5,9 @@ Prevents unbounded memory growth and manages resource constraints.
 
 import gc
 import logging
-import psutil
 from typing import Optional
+
+import psutil
 
 logger = logging.getLogger(__name__)
 

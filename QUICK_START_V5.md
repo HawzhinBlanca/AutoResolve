@@ -6,7 +6,7 @@ AutoResolve v5.0 adds **14 revolutionary AI features** on top of the existing v4
 
 ### **NEW in v5.0:**
 1. ✅ **Auto Caption Generator** - Multi-language subtitles in seconds
-2. **Fairlight Automation** - Professional audio mixing automatically  
+2. **Fairlight Automation** - Professional audio mixing automatically
 3. **Smart Reframe** - Repurpose to all social media formats
 4. **Text-Based Editor** - Edit from your script, not the timeline
 5. **Color Grading AI** - Match shots & apply cinematic looks
@@ -43,11 +43,11 @@ from src.resolve.resolve_remote import ResolveRemote
 
 with ResolveRemote() as remote:
     timeline = remote.current_timeline
-    
+
     # Generate captions in one line
     generator = AutoCaptionGenerator()
     generator.generate_captions(timeline, language="English")
-    
+
     print("✅ Captions added to timeline!")
 ```
 
@@ -90,7 +90,7 @@ versions = reframer.create_all_versions(
 )
 
 # Exports:
-# - 16:9 for YouTube  
+# - 16:9 for YouTube
 # - 9:16 for Instagram Reels
 # - 9:16 for TikTok
 # - 16:9 for Twitter (optimized)
@@ -195,7 +195,7 @@ python examples/v5_demos/social_media_workflow.py
 **Issue**: "CreateSubtitlesFromAudio not found"
 - **Solution**: Ensure DaVinci Resolve 20.2.2+ is installed
 
-**Issue**: "Fairlight presets not available"  
+**Issue**: "Fairlight presets not available"
 - **Solution**: Check Resolve > Fairlight page has presets installed
 
 **Issue**: "Export queue fails"

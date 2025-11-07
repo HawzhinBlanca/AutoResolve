@@ -4,22 +4,21 @@ Proxy Workflow Management System
 Handles proxy generation, switching, and management for efficient editing
 """
 
-import os
-import json
 import hashlib
-import shutil
-import threading
-from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Any
-from dataclasses import dataclass, asdict
-from enum import Enum
-from datetime import datetime
+import json
 import logging
-import subprocess
-from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
+import os
 import sqlite3
+import subprocess
+import threading
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from enum import Enum
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
 import cv2
-import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -156,14 +155,14 @@ class ProxyDatabase:
             # Indexes
             cursor.execute(
                 """
-                CREATE INDEX IF NOT EXISTS idx_proxy_original 
+                CREATE INDEX IF NOT EXISTS idx_proxy_original
                 ON proxy_files(original_path)
             """
             )
 
             cursor.execute(
                 """
-                CREATE INDEX IF NOT EXISTS idx_proxy_status 
+                CREATE INDEX IF NOT EXISTS idx_proxy_status
                 ON proxy_files(status)
             """
             )
@@ -177,7 +176,7 @@ class ProxyDatabase:
                 cursor = conn.cursor()
                 cursor.execute(
                     """
-                    INSERT OR REPLACE INTO media_files 
+                    INSERT OR REPLACE INTO media_files
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                     (
@@ -207,7 +206,7 @@ class ProxyDatabase:
                 cursor = conn.cursor()
                 cursor.execute(
                     """
-                    INSERT OR REPLACE INTO proxy_files 
+                    INSERT OR REPLACE INTO proxy_files
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                     (
@@ -235,7 +234,7 @@ class ProxyDatabase:
                 cursor = conn.cursor()
                 cursor.execute(
                     """
-                    SELECT * FROM proxy_files 
+                    SELECT * FROM proxy_files
                     WHERE original_path = ? AND status = ?
                     ORDER BY created_at DESC LIMIT 1
                 """,
@@ -259,7 +258,7 @@ class ProxyDatabase:
                 cursor = conn.cursor()
                 cursor.execute(
                     """
-                    UPDATE proxy_files 
+                    UPDATE proxy_files
                     SET status = ?, error_message = ?
                     WHERE proxy_id = ?
                 """,
@@ -403,8 +402,10 @@ class ProxyGenerator:
                         parts = time_str.split(":")
                         seconds = float(parts[0]) * 3600 + float(parts[1]) * 60 + float(parts[2])
                         progress_callback(seconds)
-                    except:
-                        pass
+                    except Exception as e:
+                        logger.warning(
+                            f"Failed to parse FFmpeg progress line: {line.strip()}, error: {e}"
+                        )
 
             process.wait()
 
@@ -527,7 +528,7 @@ class ProxyWorkflowManager:
             settings = ProxySettings()
 
         # Generate proxy ID and path
-        proxy_id = hashlib.md5(f"{file_path}_{datetime.now().isoformat()}".encode()).hexdigest()
+        proxy_id = hashlib.sha256(f"{file_path}_{datetime.now().isoformat()}".encode()).hexdigest()
 
         proxy_filename = f"{proxy_id}_{Path(file_path).stem}_proxy.mp4"
         proxy_path = self.proxy_dir / proxy_filename
@@ -628,7 +629,7 @@ class ProxyWorkflowManager:
                 cursor = conn.cursor()
                 cursor.execute(
                     """
-                    SELECT original_path FROM proxy_files 
+                    SELECT original_path FROM proxy_files
                     WHERE proxy_path = ?
                 """,
                     (proxy_path,),
@@ -706,7 +707,7 @@ class ProxyWorkflowManager:
                 # By status
                 cursor.execute(
                     """
-                    SELECT status, COUNT(*) FROM proxy_files 
+                    SELECT status, COUNT(*) FROM proxy_files
                     GROUP BY status
                 """
                 )
@@ -716,7 +717,7 @@ class ProxyWorkflowManager:
                 # Average compression ratio
                 cursor.execute(
                     """
-                    SELECT 
+                    SELECT
                         AVG(CAST(p.file_size AS REAL) / m.file_size) as compression
                     FROM proxy_files p
                     JOIN media_files m ON p.original_path = m.file_path

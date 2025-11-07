@@ -10,9 +10,10 @@ Analyzes audio from multiple camera angles to:
 """
 
 import logging
-from typing import Dict, Any, List, Optional, Tuple
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
 import numpy as np
 
 from src.config.features import get_config
@@ -79,8 +80,8 @@ class MultiCamSync:
         # Validate dependencies
         self._available = False
         try:
-            import scipy.signal
             import librosa
+            import scipy.signal
 
             self.scipy = scipy
             self.librosa = librosa

@@ -4,21 +4,19 @@ Smart Thumbnail Generation System
 AI-powered selection of best frames for thumbnails with composition analysis
 """
 
+import logging
+import tempfile
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
 import cv2
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
-from typing import Dict, List, Optional, Tuple, Any
-from dataclasses import dataclass
-from enum import Enum
-import logging
-from pathlib import Path
-import json
-import hashlib
-from concurrent.futures import ThreadPoolExecutor
-import colorsys
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 logger = logging.getLogger(__name__)
 
@@ -659,7 +657,7 @@ class SmartThumbnailGenerator:
         self.quality_analyzer = QualityAnalyzer()
         self.styler = ThumbnailStyler()
         self.ai_selector = None  # Lazy load
-        self.cache_dir = Path("/tmp/thumbnail_cache")
+        self.cache_dir = Path(tempfile.gettempdir()) / "thumbnail_cache"
         self.cache_dir.mkdir(exist_ok=True)
 
     def generate_thumbnails(
@@ -832,25 +830,3 @@ class SmartThumbnailGenerator:
         logger.info(f"Generated contact sheet: {output_path}")
 
         return True
-
-
-# Example usage
-if __name__ == "__main__":
-    # Initialize generator
-    generator = SmartThumbnailGenerator()
-
-    # Generate thumbnails
-    config = ThumbnailConfig(
-        style=ThumbnailStyle.YOUTUBE, text_overlay="AMAZING VIDEO", add_vignette=True
-    )
-
-    thumbnails = generator.generate_thumbnails(
-        "/Users/hawzhin/Videos/test_30s.mp4", "/tmp/thumbnails", count=3, config=config
-    )
-
-    print(f"✅ Generated {len(thumbnails)} thumbnails")
-
-    # Generate contact sheet
-    generator.generate_contact_sheet("/Users/hawzhin/Videos/test_30s.mp4", "/tmp/contact_sheet.jpg")
-
-    print("✅ Generated contact sheet")

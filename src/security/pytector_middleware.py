@@ -4,11 +4,12 @@ Pytector Security Middleware - Centralized Input Validation
 AutoResolve Enterprise Security Module
 """
 
+import json
 import logging
 from typing import Any
+
 from fastapi import HTTPException, Request
 from starlette.middleware.base import BaseHTTPMiddleware
-import json
 
 logger = logging.getLogger(__name__)
 

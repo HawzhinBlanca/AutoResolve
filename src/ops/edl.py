@@ -12,8 +12,9 @@ import json
 import sys
 from pathlib import Path
 from typing import Dict, List
-import xml.etree.ElementTree as ET
-from xml.dom import minidom
+
+from defusedxml import ElementTree as ET
+from defusedxml import minidom
 
 
 def timecode_from_seconds(seconds: float, fps: int = 30) -> str:

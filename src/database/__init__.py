@@ -4,11 +4,11 @@ Production-grade database abstraction
 """
 
 from .connection import (
-    DatabaseConnection,
     DatabaseConfig,
+    DatabaseConnection,
     DatabaseType,
-    get_database,
     close_database,
+    get_database,
 )
 
 __all__ = [
@@ -18,4 +18,3 @@ __all__ = [
     "get_database",
     "close_database",
 ]
-

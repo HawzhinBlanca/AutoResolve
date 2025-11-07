@@ -3,22 +3,25 @@ Security Compliance Integration Tests
 Blueprint.md compliant test suite
 """
 
-import pytest
 import asyncio
 import json
+import os
+import sys
 import tempfile
 from pathlib import Path
-from unittest.mock import patch, MagicMock
-import sys
-import os
+from unittest.mock import MagicMock, patch
+
+import pytest
 
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from backend_service_final import app, validate_video_path, _pytector_scan
-from fastapi.testclient import TestClient
-from fastapi import HTTPException
 import jwt
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+
+import backend_service_final
+from backend_service_final import _pytector_scan, app, validate_video_path
 
 
 class TestSecurityCompliance:
@@ -85,6 +88,7 @@ class TestSecurityCompliance:
 
     def test_rate_limiting_auth(self, client):
         """Test rate limiting on auth endpoints"""
+        backend_service_final._rate_limiter.reset()
         # Make multiple rapid requests
         for i in range(10):
             response = client.post("/auth/login", json={"username": "test", "password": "wrong"})
@@ -208,9 +212,11 @@ class TestPerformanceOptimizations:
 
     def test_vectorized_rms_calculation(self):
         """Test vectorized RMS is faster than loop version"""
-        from src.ops.silence import SilenceRemover
-        import numpy as np
         import time
+
+        import numpy as np
+
+        from src.ops.silence import SilenceRemover
 
         # Create test audio
         sr = 22050
@@ -228,8 +234,7 @@ class TestPerformanceOptimizations:
         assert vectorized_time < 1.0  # Should process 10s audio in < 1s
         assert isinstance(windows, list)
 
-    @pytest.mark.asyncio
-    async def test_async_silence_detection(self):
+    def test_async_silence_detection(self):
         """Test async silence detection doesn't block"""
         from src.ops.silence import SilenceRemover
 
@@ -237,19 +242,22 @@ class TestPerformanceOptimizations:
         with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp:
             tmp_path = tmp.name
 
-        try:
-            remover = SilenceRemover()
+        async def _run():
+            try:
+                remover = SilenceRemover()
 
-            # Should not block event loop
-            result = await remover.remove_silence_async(tmp_path)
-            assert isinstance(result, dict)
-            assert "keep_windows" in result
-        except Exception as e:
-            # Expected if ffmpeg not available in test env
-            if "ffmpeg" not in str(e).lower():
-                raise
-        finally:
-            os.unlink(tmp_path)
+                # Should not block event loop
+                result = await remover.remove_silence_async(tmp_path)
+                assert isinstance(result, dict)
+                assert "keep_windows" in result
+            except Exception as e:
+                # Expected if ffmpeg not available in test env
+                if "ffmpeg" not in str(e).lower():
+                    raise
+            finally:
+                os.unlink(tmp_path)
+
+        asyncio.run(_run())
 
 
 class TestConnectionPooling:

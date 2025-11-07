@@ -3,20 +3,21 @@ Comprehensive tests for src/utils/secure_logger.py
 Target: 100% coverage
 """
 
-import pytest
 import logging
 import sys
 from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from src.utils.secure_logger import (
+    REDACTED_FIELDS,
+    SENSITIVE_PATTERNS,
     SecureFormatter,
     StructuredLogger,
     get_logger,
-    SENSITIVE_PATTERNS,
-    REDACTED_FIELDS,
 )
 
 
@@ -109,7 +110,7 @@ class TestSecureFormatter:
             lineno=10,
             msg="User: test@example.com",
             args=(),
-            exc_info=None
+            exc_info=None,
         )
         formatted = formatter.format(record)
         assert "test@example.com" not in formatted
@@ -141,12 +142,7 @@ class TestStructuredLogger:
     def test_sanitize_dict_nested(self):
         """Test nested dictionary sanitization"""
         logger = StructuredLogger("test")
-        data = {
-            "user": {
-                "name": "John",
-                "token": "secret_token"
-            }
-        }
+        data = {"user": {"name": "John", "token": "secret_token"}}
         sanitized = logger._sanitize_dict(data)
         assert sanitized["user"]["name"] == "John"
         assert sanitized["user"]["token"] == "[REDACTED]"
@@ -154,12 +150,7 @@ class TestStructuredLogger:
     def test_sanitize_dict_list(self):
         """Test list sanitization in dictionary"""
         logger = StructuredLogger("test")
-        data = {
-            "users": [
-                {"name": "Alice", "api_key": "key1"},
-                {"name": "Bob", "api_key": "key2"}
-            ]
-        }
+        data = {"users": [{"name": "Alice", "api_key": "key1"}, {"name": "Bob", "api_key": "key2"}]}
         sanitized = logger._sanitize_dict(data)
         assert sanitized["users"][0]["name"] == "Alice"
         assert sanitized["users"][0]["api_key"] == "[REDACTED]"
@@ -168,10 +159,7 @@ class TestStructuredLogger:
     def test_sanitize_dict_strings(self):
         """Test string sanitization in dictionary values"""
         logger = StructuredLogger("test")
-        data = {
-            "email": "user@example.com",
-            "safe_field": "normal text"
-        }
+        data = {"email": "user@example.com", "safe_field": "normal text"}
         sanitized = logger._sanitize_dict(data)
         assert "@example.com" not in sanitized["email"]
         assert sanitized["safe_field"] == "normal text"
@@ -179,54 +167,54 @@ class TestStructuredLogger:
     def test_debug_logging(self):
         """Test debug level logging"""
         logger = StructuredLogger("test", level=logging.DEBUG)
-        with patch.object(logger.logger, 'debug') as mock_debug:
+        with patch.object(logger.logger, "debug") as mock_debug:
             logger.debug("Test message", user="testuser")
             mock_debug.assert_called_once()
 
     def test_info_logging(self):
         """Test info level logging"""
         logger = StructuredLogger("test")
-        with patch.object(logger.logger, 'info') as mock_info:
+        with patch.object(logger.logger, "info") as mock_info:
             logger.info("Test info")
             mock_info.assert_called_once()
 
     def test_warning_logging(self):
         """Test warning level logging"""
         logger = StructuredLogger("test")
-        with patch.object(logger.logger, 'warning') as mock_warning:
+        with patch.object(logger.logger, "warning") as mock_warning:
             logger.warning("Test warning")
             mock_warning.assert_called_once()
 
     def test_error_logging(self):
         """Test error level logging"""
         logger = StructuredLogger("test")
-        with patch.object(logger.logger, 'error') as mock_error:
+        with patch.object(logger.logger, "error") as mock_error:
             logger.error("Test error")
             mock_error.assert_called_once()
 
     def test_error_logging_with_exc_info(self):
         """Test error logging with exception info"""
         logger = StructuredLogger("test")
-        with patch.object(logger.logger, 'error') as mock_error:
+        with patch.object(logger.logger, "error") as mock_error:
             logger.error("Test error", exc_info=True)
             mock_error.assert_called_once()
             call_args = mock_error.call_args
-            assert call_args[1]['exc_info'] is True
+            assert call_args[1]["exc_info"] is True
 
     def test_critical_logging(self):
         """Test critical level logging"""
         logger = StructuredLogger("test")
-        with patch.object(logger.logger, 'critical') as mock_critical:
+        with patch.object(logger.logger, "critical") as mock_critical:
             logger.critical("Test critical")
             mock_critical.assert_called_once()
 
-    @patch('utils.secure_logger.datetime')
+    @patch("src.utils.secure_logger.datetime")
     def test_audit_logging(self, mock_datetime):
         """Test audit logging"""
         mock_datetime.now.return_value.isoformat.return_value = "2025-01-01T00:00:00"
-        
+
         logger = StructuredLogger("test")
-        with patch.object(logger.logger, 'info') as mock_info:
+        with patch.object(logger.logger, "info") as mock_info:
             logger.audit("user_login", user="testuser", ip="127.0.0.1")
             mock_info.assert_called_once()
             call_msg = mock_info.call_args[0][0]
@@ -236,7 +224,7 @@ class TestStructuredLogger:
     def test_audit_logging_anonymous(self):
         """Test audit logging without user"""
         logger = StructuredLogger("test")
-        with patch.object(logger.logger, 'info') as mock_info:
+        with patch.object(logger.logger, "info") as mock_info:
             logger.audit("anonymous_event")
             mock_info.assert_called_once()
             call_msg = mock_info.call_args[0][0]
@@ -245,7 +233,7 @@ class TestStructuredLogger:
     def test_logging_with_sensitive_kwargs(self):
         """Test logging sanitizes sensitive kwargs"""
         logger = StructuredLogger("test")
-        with patch.object(logger.logger, 'info') as mock_info:
+        with patch.object(logger.logger, "info") as mock_info:
             logger.info("User action", password="secret", username="user1")
             # Verify sanitization was called
             mock_info.assert_called_once()

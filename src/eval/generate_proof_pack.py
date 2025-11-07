@@ -9,9 +9,9 @@ Generates complete validation package for AutoResolve v3.0
 """
 import json
 import os
-import sys
 import platform
 import subprocess
+import sys
 from datetime import datetime
 
 
@@ -109,7 +109,7 @@ def test_core_utilities():
 
     # Test memory management
     try:
-        from src.utils.memory import Budget, set_seeds, rss_gb
+        from src.utils.memory import Budget, rss_gb, set_seeds
 
         b = Budget(max_gb=16.0)
         set_seeds(1234)

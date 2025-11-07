@@ -3,14 +3,15 @@ Real director quality metrics calculation
 Implements F1@IoU0.5 and PR-AUC for narrative beat detection
 """
 
-import numpy as np
 import json
-from typing import List, Tuple, Dict, Any, Optional
-from dataclasses import dataclass
-from pathlib import Path
-from sklearn.metrics import precision_recall_curve, auc
 import logging
 import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+from sklearn.metrics import auc, precision_recall_curve
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

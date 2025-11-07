@@ -4,11 +4,11 @@ Continuous validation of blueprint requirements
 """
 
 import json
-import time
-import os
-from pathlib import Path
-from typing import Dict, List, Any, Tuple
 import logging
+import os
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Tuple
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

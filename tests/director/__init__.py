@@ -1,2 +1,1 @@
 """Director tests package"""
-

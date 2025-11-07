@@ -18,10 +18,30 @@ NC='\033[0m' # No Color
 # Configuration
 MIN_COVERAGE=80.0
 FAST_TESTS_ONLY="${1:-false}"
+COVERAGE_MODULES="${2:-}"
+TEST_SELECTION="${3:-tests/}"
+
+if [ -n "$COVERAGE_MODULES" ]; then
+    IFS=',' read -r -a COVERAGE_MODULE_ARRAY <<< "$COVERAGE_MODULES"
+else
+    COVERAGE_MODULE_ARRAY=()
+fi
+
+if [ -n "$TEST_SELECTION" ]; then
+    read -r -a PYTEST_TARGETS <<< "$TEST_SELECTION"
+else
+    PYTEST_TARGETS=(tests/)
+fi
 
 echo "📋 Configuration:"
 echo "  • Minimum coverage: ${MIN_COVERAGE}%"
 echo "  • Fast tests only: ${FAST_TESTS_ONLY}"
+if [ -n "$COVERAGE_MODULES" ]; then
+  echo "  • Coverage targets: ${COVERAGE_MODULES}"
+else
+  echo "  • Coverage targets: full src (default)"
+fi
+echo "  • Test selection: ${TEST_SELECTION}"
 echo ""
 
 # Clean previous coverage data
@@ -36,21 +56,30 @@ echo ""
 echo "🧪 Running tests with coverage tracking..."
 echo ""
 
+pytest_cmd=(pytest "${PYTEST_TARGETS[@]}" -v --tb=short)
+
 if [ "$FAST_TESTS_ONLY" = "true" ]; then
     echo "⚡ Fast tests only (excluding slow/integration tests)"
-    coverage run -m pytest tests/ \
-        -v \
-        -m "not slow and not integration" \
-        --tb=short \
-        --maxfail=5 \
-        2>&1 || true
+    pytest_cmd+=( -m "not slow and not integration and not requires_torch" --maxfail=5 )
 else
     echo "🔬 Full test suite (including slow/integration tests)"
-    coverage run -m pytest tests/ \
-        -v \
-        --tb=short \
-        --maxfail=10 \
-        2>&1 || true
+    pytest_cmd+=( --maxfail=10 )
+fi
+
+if [ ${#COVERAGE_MODULE_ARRAY[@]} -gt 0 ]; then
+    echo "ℹ️  Using pytest-cov for targeted modules"
+    pytest_cmd+=( -p pytest_cov )
+    for module in "${COVERAGE_MODULE_ARRAY[@]}"; do
+        # Skip empty entries that can arise from trailing commas
+        if [ -n "$module" ]; then
+            pytest_cmd+=( "--cov=${module}" )
+        fi
+    done
+    pytest_cmd+=( --cov-report=term --cov-report=xml --cov-report=json:coverage.json --cov-report=html )
+    "${pytest_cmd[@]}" || true
+else
+    echo "ℹ️  Using coverage run for full-suite measurement"
+    coverage run -m "${pytest_cmd[@]}" || true
 fi
 
 echo ""
@@ -114,4 +143,3 @@ echo ""
 echo "═══════════════════════════════════════════════════════════════════════════"
 
 exit $EXIT_CODE
-

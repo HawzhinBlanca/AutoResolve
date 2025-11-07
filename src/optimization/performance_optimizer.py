@@ -9,21 +9,34 @@ import functools
 import hashlib
 import json
 import logging
-import pickle
+import tempfile
 import time
+from multiprocessing import Pool, cpu_count
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
 import numpy as np
-from multiprocessing import Pool, cpu_count
 import torch
 
 logger = logging.getLogger(__name__)
 
 
+class NumpyEncoder(json.JSONEncoder):
+    """Custom encoder for numpy data types"""
+
+    def default(self, obj):
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+        return json.JSONEncoder.default(self, obj)
+
+
 class CacheManager:
     """Intelligent caching system for processed data"""
 
-    def __init__(self, cache_dir="/tmp/autoresolve_cache", max_size_gb=5):
+    def __init__(self, cache_dir: Optional[str] = None, max_size_gb=5):
+        self.cache_dir = (
+            Path(cache_dir) if cache_dir else Path(tempfile.gettempdir()) / "autoresolve_cache"
+        )
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.max_size_bytes = max_size_gb * 1024 * 1024 * 1024
@@ -58,8 +71,8 @@ class CacheManager:
             return None
 
         try:
-            with open(cache_file, "rb") as f:
-                data = pickle.load(f)
+            with open(cache_file, "r") as f:
+                data = json.load(f)
                 self.cache_index[key]["last_accessed"] = time.time()
                 return data
         except Exception as e:
@@ -68,11 +81,11 @@ class CacheManager:
 
     def set(self, key: str, value: Any, ttl_seconds: int = 3600):
         """Store result in cache"""
-        cache_file = self.cache_dir / f"{key}.pkl"
+        cache_file = self.cache_dir / f"{key}.json"
 
         try:
-            with open(cache_file, "wb") as f:
-                pickle.dump(value, f, protocol=pickle.HIGHEST_PROTOCOL)
+            with open(cache_file, "w") as f:
+                json.dump(value, f, cls=NumpyEncoder)
 
             self.cache_index[key] = {
                 "created": time.time(),
@@ -101,7 +114,7 @@ class CacheManager:
                     break
 
                 old_key = sorted_keys.pop(0)
-                cache_file = self.cache_dir / f"{old_key}.pkl"
+                cache_file = self.cache_dir / f"{old_key}.json"
                 if cache_file.exists():
                     cache_file.unlink()
 
@@ -259,9 +272,45 @@ class OptimizedPipeline:
 
         # Parallel processing of chunks
         async def process_chunk(chunk_data):
+            """Process a single chunk of video to extract performance-relevant features."""
             chunk, timestamp = chunk_data
-            # Simulate processing (replace with actual processing)
-            return {"timestamp": timestamp, "features": np.random.randn(512)}  # Placeholder
+
+            if chunk.size == 0:
+                return {"timestamp": timestamp, "features": np.zeros(4)}
+
+            # Convert to grayscale for some metrics
+            grayscale_chunk = np.array(
+                [np.dot(frame[..., :3], [0.2989, 0.5870, 0.1140]) for frame in chunk]
+            )
+
+            # 1. Motion level (mean absolute difference between frames)
+            motion = (
+                np.mean(np.abs(np.diff(grayscale_chunk, axis=0))) if len(grayscale_chunk) > 1 else 0
+            )
+
+            # 2. Brightness (mean pixel intensity)
+            brightness = np.mean(grayscale_chunk)
+
+            # 3. Contrast (std dev of pixel intensity)
+            contrast = np.std(grayscale_chunk)
+
+            # 4. Colorfulness (based on std dev of color channels)
+            r_std = np.std(chunk[:, :, :, 0])
+            g_std = np.std(chunk[:, :, :, 1])
+            b_std = np.std(chunk[:, :, :, 2])
+            colorfulness = np.sqrt(r_std**2 + g_std**2 + b_std**2)
+
+            # Normalize features to a similar range (optional but good practice)
+            features = np.array(
+                [
+                    motion / 10.0,  # Normalize motion
+                    brightness / 255.0,  # Normalize brightness
+                    contrast / 128.0,  # Normalize contrast
+                    colorfulness / 100.0,  # Normalize colorfulness
+                ]
+            )
+
+            return {"timestamp": timestamp, "features": features}
 
         chunk_results = await self.parallel.process_batch_async(process_chunk, chunks, batch_size=4)
 

@@ -4,26 +4,22 @@ Plugin System Architecture
 Extensible plugin framework for AutoResolve with hot-reloading and sandboxing
 """
 
-import os
-import sys
-import json
-import yaml
+import ast
 import importlib
 import importlib.util
 import inspect
-import hashlib
+import json
+import logging
+import shutil
 from abc import ABC, abstractmethod
-from typing import Dict, List, Optional, Any, Type, Callable, Union
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-import logging
-import threading
-from datetime import datetime
-import ast
-import subprocess
-from watchdog.observers import Observer
+from typing import Any, Dict, List, Optional, Tuple, Type
+
+import yaml
 from watchdog.events import FileSystemEventHandler
+from watchdog.observers import Observer
 
 logger = logging.getLogger(__name__)
 
@@ -125,9 +121,10 @@ class PluginInterface(ABC):
         """Validate input parameters"""
         return True
 
+    @abstractmethod
     def get_preview(self, input_data: Any, parameters: Dict[str, Any]) -> Optional[Any]:
         """Generate preview of plugin effect"""
-        return None
+        pass
 
 
 class EffectPlugin(PluginInterface):
@@ -590,83 +587,3 @@ class PluginFileHandler(FileSystemEventHandler):
                     logger.info(f"Reloading plugin: {plugin_id}")
                     self.manager.loader.reload_plugin(plugin_id)
                     break
-
-
-# Example plugin implementation
-class ExampleBlurEffect(EffectPlugin):
-    """
-    Example blur effect plugin
-
-    PLUGIN_METADATA
-    {
-        "name": "blur_effect",
-        "version": "1.0.0",
-        "author": "AutoResolve",
-        "description": "Gaussian blur effect",
-        "type": "effect"
-    }
-    """
-
-    def get_metadata(self) -> PluginMetadata:
-        return PluginMetadata(
-            name="blur_effect",
-            version="1.0.0",
-            author="AutoResolve",
-            description="Gaussian blur effect",
-            plugin_type=PluginType.EFFECT,
-            permissions=[],
-            settings_schema={"radius": {"type": "float", "default": 5.0, "min": 0.0, "max": 50.0}},
-        )
-
-    def initialize(self, context: PluginContext) -> bool:
-        return True
-
-    def apply_effect(self, frame: Any, parameters: Dict[str, Any]) -> Any:
-        # Apply Gaussian blur
-        import cv2
-
-        radius = parameters.get("radius", 5.0)
-        kernel_size = int(radius * 2) | 1  # Ensure odd number
-        return cv2.GaussianBlur(frame, (kernel_size, kernel_size), radius)
-
-    def cleanup(self):
-        pass
-
-
-# Example usage
-if __name__ == "__main__":
-    # Initialize plugin manager
-    manager = PluginManager("/tmp/plugins")
-
-    # Discover plugins
-    manager.discover_plugins()
-
-    # Enable hot reload
-    manager.enable_hot_reload()
-
-    # Get effect plugins
-    effects = manager.get_plugins_by_type(PluginType.EFFECT)
-    print(f"✅ Found {len(effects)} effect plugins")
-
-    # Execute a plugin
-    if effects:
-        context = PluginContext(
-            project_path="/tmp/project",
-            timeline_id="timeline-001",
-            selection=[],
-            current_time=0.0,
-            fps=30.0,
-            resolution=(1920, 1080),
-            user_settings={},
-            temp_dir="/tmp",
-        )
-
-        # Dummy frame data
-        import numpy as np
-
-        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-
-        result = manager.execute_plugin(effects[0], context, frame, {"radius": 10.0})
-
-        if result is not None:
-            print(f"✅ Plugin executed successfully")

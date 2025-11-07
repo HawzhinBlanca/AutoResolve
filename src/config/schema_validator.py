@@ -3,9 +3,9 @@ Configuration schema validation for AutoResolve.
 Ensures all config values are within valid ranges and types.
 """
 
-from typing import Dict, Any
 import configparser
 import logging
+from typing import Any, Dict
 
 logger = logging.getLogger(__name__)
 

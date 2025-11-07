@@ -14,10 +14,10 @@ Architecture:
 """
 
 import os
-from pathlib import Path
+import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Set
-
 
 # =============================================================================
 # ENVIRONMENT & PATHS
@@ -34,7 +34,7 @@ BASE_DIR = Path(os.getenv("AUTORESOLVE_BASE_DIR", str(Path.cwd()))).resolve()
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads"))).resolve()
 EXPORT_DIR = Path(os.getenv("EXPORT_DIR", str(BASE_DIR / "exports"))).resolve()
 CACHE_DIR = Path(os.getenv("CACHE_DIR", str(BASE_DIR / "cache"))).resolve()
-TEMP_DIR = Path(os.getenv("TEMP_DIR", "/tmp")).resolve()
+TEMP_DIR = Path(os.getenv("TEMP_DIR", tempfile.gettempdir())).resolve()
 STATIC_DIR = BASE_DIR / "static"
 
 
@@ -59,20 +59,69 @@ JWT_ALGORITHM = "HS256"
 RATE_LIMIT_REQUESTS_PER_MINUTE = 60
 RATE_LIMIT_UPLOAD_PER_HOUR = 10
 RATE_LIMIT_BURST_SIZE = 10
+RATE_LIMIT_PIPELINE_PER_MINUTE = 10  # Pipeline start requests per minute
+RATE_LIMIT_LOGIN_PER_MINUTE = 5  # Login attempts per minute
+RATE_LIMIT_DOWNLOAD_PER_MINUTE = 5  # Download requests per minute
+RATE_LIMIT_BUCKET_CLEANUP_MINUTES = 1  # Clean buckets older than this
 
 # Authentication
 MIN_PASSWORD_LENGTH = 8
 BRUTE_FORCE_DELAY_SECONDS = 2
 
 # Allowed file types
-ALLOWED_VIDEO_EXTENSIONS: Set[str] = {
-    '.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v', '.flv'
-}
+ALLOWED_VIDEO_EXTENSIONS: Set[str] = {".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v", ".flv"}
 
 ALLOWED_MIME_TYPES: Set[str] = {
-    'video/mp4', 'video/quicktime', 'video/x-msvideo',
-    'video/x-matroska', 'video/webm', 'video/x-m4v', 'video/x-flv'
+    "video/mp4",
+    "video/quicktime",
+    "video/x-msvideo",
+    "video/x-matroska",
+    "video/webm",
+    "video/x-m4v",
+    "video/x-flv",
 }
+
+# Security patterns (for validation)
+SECURITY_COMMAND_INJECTION_PATTERNS = [
+    "rm -rf",
+    "sudo",
+    "chmod",
+    "passwd",
+    "wget",
+    "curl http",
+    "exec(",
+    "eval(",
+    "system(",
+    "shell_exec",
+    "__import__",
+    "DROP TABLE",
+    "DELETE FROM",
+    "UNION SELECT",
+    "INSERT INTO",
+]
+
+SECURITY_PATH_TRAVERSAL_PATTERNS = [
+    "../../../",
+    "..\\..\\..\\",
+    "/etc/passwd",
+    "/etc/shadow",
+    "C:\\Windows\\System32",
+]
+
+SECURITY_SCRIPT_INJECTION_PATTERNS = [
+    "<script",
+    "javascript:",
+    "onload=",
+    "onerror=",
+    "eval(",
+]
+
+# Convenience aliases for backward compatibility
+MAX_FIELD_SIZE_BYTES = MAX_FIELD_SIZE
+MAX_REQUEST_SIZE_BYTES = MAX_REQUEST_SIZE
+SECURITY_COMMAND_PATTERNS = SECURITY_COMMAND_INJECTION_PATTERNS
+SECURITY_PATH_PATTERNS = SECURITY_PATH_TRAVERSAL_PATTERNS
+SECURITY_SCRIPT_PATTERNS = SECURITY_SCRIPT_INJECTION_PATTERNS
 
 
 # =============================================================================
@@ -267,10 +316,11 @@ FEATURE_ONE_CLICK_VIDEO_ENABLED = True
 # VALIDATION HELPER FUNCTIONS
 # =============================================================================
 
+
 def validate_constants() -> bool:
     """Validate all constants are properly configured"""
     issues = []
-    
+
     # Check directory existence (create if needed)
     for dir_path in [UPLOAD_DIR, EXPORT_DIR, CACHE_DIR]:
         if not dir_path.exists():
@@ -278,45 +328,46 @@ def validate_constants() -> bool:
                 dir_path.mkdir(parents=True, exist_ok=True)
             except Exception as e:
                 issues.append(f"Cannot create directory {dir_path}: {e}")
-    
+
     # Check JWT configuration in production
     if IS_PRODUCTION:
         jwt_secret = os.getenv("JWT_SECRET")
         if not jwt_secret or len(jwt_secret) < JWT_SECRET_MIN_LENGTH:
             issues.append("JWT_SECRET must be configured in production")
-    
+
     # Check memory limits
     if MAX_MEMORY_MB < MEMORY_WARNING_THRESHOLD_MB:
         issues.append("MAX_MEMORY_MB must be greater than MEMORY_WARNING_THRESHOLD_MB")
-    
+
     if issues:
         import logging
+
         logger = logging.getLogger(__name__)
         for issue in issues:
             logger.error(f"Configuration issue: {issue}")
         return False
-    
+
     return True
 
 
 @dataclass
 class RuntimeConfig:
     """Runtime configuration (can be modified at runtime)"""
+
     debug_mode: bool = IS_DEVELOPMENT
     verbose_logging: bool = IS_DEVELOPMENT
     enable_profiling: bool = False
     enable_metrics: bool = METRICS_COLLECTION_ENABLED
-    
+
     def to_dict(self):
         """Convert to dictionary"""
         return {
             "debug_mode": self.debug_mode,
             "verbose_logging": self.verbose_logging,
             "enable_profiling": self.enable_profiling,
-            "enable_metrics": self.enable_metrics
+            "enable_metrics": self.enable_metrics,
         }
 
 
 # Global runtime config instance
 runtime_config = RuntimeConfig()
-

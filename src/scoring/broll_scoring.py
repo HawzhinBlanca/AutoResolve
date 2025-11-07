@@ -1,5 +1,7 @@
 import json
 import os
+
+from src.scoring.broll_quality import calculate_broll_quality_score
 from src.utils.common import cosine
 
 
@@ -33,7 +35,7 @@ def mmr(candidates, selected, lambda_diversity=0.5):
     """
     Maximal Marginal Relevance for diverse selection
     """
-    if not candidates or not selected:
+    if len(candidates) == 0 or len(selected) == 0:
         return candidates
 
     scores = []
@@ -70,8 +72,6 @@ def retrieval_score(segment, query_emb, weights=None):
     temporal_score = 1.0 - abs(0.5 - t_mid / max(segment.get("duration", 100), 1)) * 0.5
 
     # Quality score (real implementation)
-    from src.scoring.broll_quality import calculate_broll_quality_score
-
     quality_score = segment.get("quality", None)
     if quality_score is None:
         # Calculate real quality score

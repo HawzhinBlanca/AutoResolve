@@ -1,0 +1,91 @@
+# AutoResolve - Production Dependency Lock File
+# Generated on: 2025-03-24
+# Python Version: 3.12+
+#
+# This file contains exact pinned versions for reproducible builds.
+# Use this file for production deployments.
+#
+# Installation:
+#   pip install -r requirements-lock.txt
+#
+# Note: You may need to run this first to upgrade Pillow:
+#   pip install pillow==11.0.0
+#   pip install bcrypt==4.2.0 PyJWT==2.9.0
+#   Then: pip install -r requirements-lock.txt
+
+# Deep Learning / ML
+torch==2.2.2
+torchaudio==2.2.2
+transformers==4.39.3
+open-clip-torch==2.20.0
+sentence-transformers==2.5.1
+peft==0.10.0
+
+# Computer Vision / Media Processing
+pillow==10.3.0
+av==12.1.0
+opencv-python==4.9.0.80
+opencv-contrib-python==4.9.0.80
+scikit-image==0.22.0
+
+# Scientific Computing
+numpy==1.26.4
+scipy==1.11.4
+
+# Audio Processing / Transcription
+faster-whisper==1.0.1
+librosa==0.10.1
+soundfile==0.12.1
+pyloudnorm==0.1.1
+
+# Video Processing
+ffmpeg-python==0.2.0
+
+# Web Framework
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+pydantic==2.7.4
+aiofiles==23.2.1
+python-multipart==0.0.9
+slowapi==0.1.8
+
+# HTTP Clients
+httpx==0.27.0
+requests==2.31.0
+aiohttp==3.9.5
+
+# AI Integrations
+openai==1.30.1
+
+# Security
+pytector==0.2.1
+bcrypt==4.1.3
+PyJWT==2.8.0
+python-magic==0.4.27
+
+# AWS Integration
+boto3==1.34.122
+
+# System Monitoring
+psutil==5.9.8
+
+# Database (Production)
+psycopg2-binary==2.9.9
+sqlalchemy==2.0.30
+alembic==1.13.1
+tenacity==8.2.3
+
+# Cache (Production)
+redis==5.0.4
+hiredis==2.3.2
+aioredis==2.0.1
+
+# Messaging / Realtime
+websockets==12.0
+
+# Utilities
+PyYAML==6.0.1
+scikit-learn==1.4.2
+
+# Optional GPU acceleration (install the cupy build that matches your CUDA runtime)
+# cupy-cuda12x==12.2.0

@@ -3,13 +3,13 @@ FFmpeg-based video exporter for AutoResolve
 Handles real MP4 export from timeline data
 """
 
-import os
 import logging
-import subprocess
-from pathlib import Path
-from typing import Dict, List
-import tempfile
+import os
 import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+from typing import Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -235,9 +235,12 @@ class FFmpegExporter:
             logger.error(f"Transition export failed, using simple export: {e}")
             return self.export_timeline_to_mp4(clips, output_path, **kwargs)
 
-    def create_proxy(self, source_path: str, proxy_dir: str = "/tmp/proxies") -> str:
+    def create_proxy(self, source_path: str, proxy_dir: Optional[str] = None) -> str:
         """Create low-res proxy for editing"""
         try:
+            if proxy_dir is None:
+                proxy_dir = tempfile.mkdtemp(prefix="autoresolve_proxies_")
+
             Path(proxy_dir).mkdir(parents=True, exist_ok=True)
 
             source_name = Path(source_path).stem

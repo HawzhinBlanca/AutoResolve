@@ -2,7 +2,27 @@
 
 ## Overview
 
-AutoResolve v5.0 represents a complete evolution from basic automation to full AI-powered intelligent video production. This version integrates all DaVinci Resolve 20.2.2 API capabilities with cutting-edge AI to create the most advanced automated video editing pipeline.
+AutoResolve v5.0 represents a complete evolution from basic automation to full AI-powered intelligent video production. This version integrates **ONLY real** DaVinci Resolve 20.2.2 API capabilities (verified against official documentation) with cutting-edge AI to create the most advanced automated video editing pipeline.
+
+**⚠️ IMPORTANT - API Reality Check (Updated 2025-11-07)**
+
+All Resolve integration now uses **ONLY verified real API methods**. See `RESOLVE_API_AUDIT.md` for complete analysis. Features not supported by the API have been removed or require manual workflow in Resolve.
+
+### ✅ Real API Features Used in v5:
+- Timeline creation & manipulation (`CreateEmptyTimeline`, `GetItemListInTrack`)
+- Media import (`ImportMedia`, `AppendToTimeline`)
+- Markers (`AddMarker`, `GetMarkers`)
+- Auto captions (`CreateSubtitlesFromAudio`) ✅ NEW in 20.2.2
+- Smart reframe (`SmartReframe`) ✅ NEW in 20.2.2
+- Magic mask (`CreateMagicMask`) ✅ NEW in 20.2.2
+- Stabilization (`Stabilize`) ✅
+- Scene detection (`DetectSceneCuts`) ✅
+- Color grading (LIMITED: `SetLUT`, `SetCDL` only)
+- Fairlight presets (`ApplyFairlightPresetToCurrentTimeline`)
+- Rendering (`SetRenderSettings`, `AddRenderJob`, `StartRendering`)
+
+### ❌ Not Supported (Removed/Manual Only):
+- Transitions, text overlays, complex audio effects, motion tracking, speed ramping
 
 ---
 

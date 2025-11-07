@@ -6,21 +6,20 @@ Real-time multi-user editing with conflict resolution and version control
 
 import asyncio
 import json
-import uuid
-import time
-from typing import Dict, List, Optional, Set, Any, Tuple
-from dataclasses import dataclass, asdict
-from enum import Enum
-from datetime import datetime
 import logging
-import hashlib
+import sqlite3
+import tempfile
+import time
+import uuid
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from enum import Enum
 from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
+
 import aioredis
 import websockets
 from websockets.server import WebSocketServerProtocol
-import sqlite3
-import difflib
-import pickle
 
 logger = logging.getLogger(__name__)
 
@@ -89,20 +88,33 @@ class EditOperation:
     clip_id: Optional[str] = None
     position: Optional[float] = None
 
-    def to_json(self) -> str:
-        """Convert to JSON"""
-        return json.dumps(
-            {
-                "operation_id": self.operation_id,
-                "user_id": self.user_id,
-                "operation_type": self.operation_type.value,
-                "timestamp": self.timestamp,
-                "data": self.data,
-                "timeline_id": self.timeline_id,
-                "track_id": self.track_id,
-                "clip_id": self.clip_id,
-                "position": self.position,
-            }
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary"""
+        return {
+            "operation_id": self.operation_id,
+            "user_id": self.user_id,
+            "operation_type": self.operation_type.value,
+            "timestamp": self.timestamp,
+            "data": self.data,
+            "timeline_id": self.timeline_id,
+            "track_id": self.track_id,
+            "clip_id": self.clip_id,
+            "position": self.position,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "EditOperation":
+        """Create from dictionary"""
+        return cls(
+            operation_id=data["operation_id"],
+            user_id=data["user_id"],
+            operation_type=EditOperationType(data["operation_type"]),
+            timestamp=data["timestamp"],
+            data=data["data"],
+            timeline_id=data["timeline_id"],
+            track_id=data.get("track_id"),
+            clip_id=data.get("clip_id"),
+            position=data.get("position"),
         )
 
 
@@ -269,7 +281,7 @@ class VersionControl:
 
             cursor.execute(
                 """
-                CREATE INDEX IF NOT EXISTS idx_timeline_versions 
+                CREATE INDEX IF NOT EXISTS idx_timeline_versions
                 ON timeline_versions(timeline_id, version_number)
             """
             )
@@ -290,7 +302,7 @@ class VersionControl:
             cursor = conn.cursor()
             cursor.execute(
                 """
-                SELECT MAX(version_number) FROM timeline_versions 
+                SELECT MAX(version_number) FROM timeline_versions
                 WHERE timeline_id = ?
             """,
                 (timeline_id,),
@@ -302,7 +314,7 @@ class VersionControl:
             # Get parent version
             cursor.execute(
                 """
-                SELECT version_id FROM timeline_versions 
+                SELECT version_id FROM timeline_versions
                 WHERE timeline_id = ? AND version_number = ?
             """,
                 (timeline_id, version_number - 1),
@@ -334,8 +346,8 @@ class VersionControl:
                     version.timeline_id,
                     version.version_number,
                     version.parent_version,
-                    pickle.dumps(version.operations),
-                    pickle.dumps(version.state_snapshot),
+                    json.dumps([op.to_dict() for op in version.operations]),
+                    json.dumps(version.state_snapshot),
                     version.created_by,
                     version.created_at.isoformat(),
                     version.message,
@@ -364,8 +376,8 @@ class VersionControl:
                     timeline_id=row[1],
                     version_number=row[2],
                     parent_version=row[3],
-                    operations=pickle.loads(row[4]),
-                    state_snapshot=pickle.loads(row[5]),
+                    operations=[EditOperation.from_dict(op) for op in json.loads(row[4])],
+                    state_snapshot=json.loads(row[5]),
                     created_by=row[6],
                     created_at=datetime.fromisoformat(row[7]),
                     message=row[8],
@@ -381,7 +393,7 @@ class VersionControl:
             cursor = conn.cursor()
             cursor.execute(
                 """
-                SELECT * FROM timeline_versions 
+                SELECT * FROM timeline_versions
                 WHERE timeline_id = ?
                 ORDER BY version_number DESC
             """,
@@ -395,8 +407,8 @@ class VersionControl:
                         timeline_id=row[1],
                         version_number=row[2],
                         parent_version=row[3],
-                        operations=pickle.loads(row[4]),
-                        state_snapshot=pickle.loads(row[5]),
+                        operations=[EditOperation.from_dict(op) for op in json.loads(row[4])],
+                        state_snapshot=json.loads(row[5]),
                         created_by=row[6],
                         created_at=datetime.fromisoformat(row[7]),
                         message=row[8],
@@ -416,7 +428,9 @@ class CollaborationServer:
         self.connections: Dict[str, Set[WebSocketServerProtocol]] = {}
         self.user_connections: Dict[str, WebSocketServerProtocol] = {}
         self.operation_queue: asyncio.Queue = asyncio.Queue()
-        self.version_control = VersionControl("/tmp/collab_versions.db")
+        self.version_control = VersionControl(
+            str(Path(tempfile.gettempdir()) / "collab_versions.db")
+        )
         self.redis = None  # For distributed setup
 
     async def start(self):
@@ -600,7 +614,7 @@ class CollaborationServer:
                     session_id,
                     {
                         "type": "operation",
-                        "operation": json.loads(transformed_op.to_json()),
+                        "operation": transformed_op.to_dict(),
                         "timestamp": time.time(),
                     },
                 )
@@ -628,9 +642,11 @@ class CollaborationServer:
             if websocket != exclude:
                 try:
                     await websocket.send(message_json)
-                except:
+                except Exception as e:
                     # Connection lost
-                    pass
+                    logger.warning(
+                        f"Failed to send message to a client in session {session_id}: {e}"
+                    )
 
     async def create_version_checkpoint(
         self, session_id: str, user_id: str, message: Optional[str] = None
@@ -641,17 +657,20 @@ class CollaborationServer:
 
         session = self.sessions[session_id]
 
-        # Collect recent operations
-        # In production, this would come from operation history
-        operations = []
+        # In a real implementation, operations would be fetched from a persistent log
+        # for this session. For now, we'll create a placeholder operation list.
+        operations = [
+            # Example operation, in a real scenario this would be a log of recent changes.
+        ]
 
-        # Get current state snapshot
-        # In production, this would be the actual timeline state
+        # In a real implementation, this state would be requested from an active client
+        # or reconstructed from the full operation history.
         state_snapshot = {
             "timeline_id": session.timeline_id,
-            "tracks": [],
-            "clips": [],
-            "effects": [],
+            "tracks": [],  # Placeholder: Should be populated from actual timeline
+            "clips": [],  # Placeholder: Should be populated from actual timeline
+            "effects": [],  # Placeholder: Should be populated from actual timeline
+            "description": "This is a snapshot, but the data is not yet retrieved from the client.",
         }
 
         # Create version

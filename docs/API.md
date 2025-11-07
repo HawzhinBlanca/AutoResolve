@@ -28,7 +28,7 @@ GET /health
 ```json
 {
   "status": "healthy",
-  "pipeline": "ready", 
+  "pipeline": "ready",
   "memory_mb": 2048,
   "memory_usage_gb": 2.0,
   "active_tasks": 0
@@ -227,24 +227,24 @@ const ws = new WebSocket('ws://localhost:8000/ws/status');
 
 ws.onmessage = function(event) {
   const data = JSON.parse(event.data);
-  
+
   switch(data.type) {
     case 'connected':
       console.log('WebSocket connected');
       break;
-      
+
     case 'progress':
       console.log(`Task ${data.task_id}: ${(data.progress * 100).toFixed(1)}%`);
       break;
-      
+
     case 'completed':
       console.log(`Task ${data.task_id} completed:`, data.result);
       break;
-      
+
     case 'error':
       console.log(`Task ${data.task_id} failed:`, data.error);
       break;
-      
+
     case 'heartbeat':
       // Server alive signal every 1.5s
       break;
@@ -336,7 +336,7 @@ curl -X POST http://localhost:8000/api/timeline/clips?project_id=project_123 \
   -H "Content-Type: application/json" \
   -d '{
     "id": "clip_001",
-    "name": "Main Video", 
+    "name": "Main Video",
     "track_index": 0,
     "start_time": 0.0,
     "duration": 60.0,
@@ -358,7 +358,7 @@ curl -X POST http://localhost:8000/api/timeline/project_123/export \
 # Required
 API_KEY=your-secret-api-key
 
-# Optional 
+# Optional
 BACKEND_PORT=8000
 JWT_SECRET=your-jwt-secret
 EXPORT_DIR=/path/to/exports
@@ -372,7 +372,7 @@ MAX_CONCURRENT_TASKS=4
 
 ### Configuration Files
 - `conf/embeddings.ini` - Embedder settings
-- `conf/director.ini` - Creative director parameters  
+- `conf/director.ini` - Creative director parameters
 - `conf/ops.ini` - Operation-specific settings
 - `conf/logging.ini` - Logging configuration
 

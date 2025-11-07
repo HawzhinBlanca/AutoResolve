@@ -1,0 +1,215 @@
+stages:
+  - test
+  - report
+  - store
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  PYTHONPATH: "$CI_PROJECT_DIR/src:$PYTHONPATH"
+  CI: "true"
+
+cache:
+  paths:
+    - .cache/pip
+    - .pytest_cache/
+
+# E2E Performance Tests
+e2e-performance:
+  stage: test
+  image: python:3.12
+  timeout: 60 minutes
+
+  before_script:
+    - python -m pip install --upgrade pip
+    - pip install -r requirements.txt
+    - pip install pytest pytest-benchmark pytest-cov pytest-timeout
+
+  script:
+    # Run E2E tests with performance metrics
+    - |
+      pytest tests/e2e/ \
+        -v \
+        -m "e2e" \
+        --benchmark-json=metrics.json \
+        --tb=short \
+        --timeout=300 \
+        --maxfail=5 \
+        2>&1 | tee e2e_output.log
+      e2e_exit=$?
+      echo "E2E_EXIT=$e2e_exit" >> build.env
+      exit $e2e_exit
+
+  artifacts:
+    name: "e2e-results-$CI_COMMIT_SHA"
+    paths:
+      - metrics.json
+      - e2e_output.log
+      - gate_verification.log
+      - performance_report.md
+      - .pytest_cache/
+    reports:
+      junit: junit.xml
+    expire_in: 30 days
+    when: always
+
+  dotenv: build.env
+
+  retry:
+    max: 1
+    when:
+      - script_failure
+
+  allow_failure: false
+
+  coverage: '/TOTAL.*\s+(\d+%)$/'
+
+# Gate Verification
+verify-gates:
+  stage: report
+  image: python:3.12
+  timeout: 10 minutes
+
+  dependencies:
+    - e2e-performance
+
+  before_script:
+    - python -m pip install --upgrade pip
+    - pip install -r requirements.txt
+
+  script:
+    - |
+      if [ -f metrics.json ]; then
+        echo "=== Performance Gate Verification ==="
+        python scripts/verify_gates.py metrics.json 2>&1 | tee gate_verification.log
+        gate_exit=$?
+
+        if [ $gate_exit -ne 0 ]; then
+          echo "❌ Performance gates FAILED"
+          exit 1
+        else
+          echo "✅ All performance gates PASSED"
+        fi
+      else
+        echo "⚠️ No metrics.json found - skipping gate verification"
+        exit 1
+      fi
+
+  artifacts:
+    paths:
+      - gate_verification.log
+    expire_in: 30 days
+    when: always
+
+  allow_failure: false
+
+# Performance Report Generation
+generate-report:
+  stage: report
+  image: python:3.12
+  timeout: 10 minutes
+
+  dependencies:
+    - e2e-performance
+
+  before_script:
+    - python -m pip install --upgrade pip
+    - pip install -r requirements.txt
+
+  script:
+    - |
+      if [ -f metrics.json ]; then
+        echo "=== Generating Performance Report ==="
+        python scripts/generate_performance_report.py metrics.json > performance_report.md
+
+        echo ""
+        echo "=== Report Summary ==="
+        head -50 performance_report.md
+      else
+        echo "No metrics found for report generation"
+        exit 0
+      fi
+
+  artifacts:
+    paths:
+      - performance_report.md
+    expire_in: 30 days
+    when: always
+
+  allow_failure: true
+
+# Store Performance Baseline
+store-baseline:
+  stage: store
+  image: python:3.12
+  timeout: 10 minutes
+
+  dependencies:
+    - verify-gates
+
+  before_script:
+    - apt-get update && apt-get install -y git
+    - git config user.email "ci@autoresolve.local"
+    - git config user.name "AutoResolve CI"
+
+  script:
+    - |
+      if [ -f metrics.json ]; then
+        mkdir -p .github/performance
+
+        # Store with timestamp
+        timestamp=$(date +%Y%m%d_%H%M%S)
+        cp metrics.json ".github/performance/baseline_${timestamp}.json"
+
+        # Keep only last 30 baselines
+        cd .github/performance
+        ls -t baseline_*.json 2>/dev/null | tail -n +31 | xargs -r rm
+        cd - || exit 1
+
+        # Commit if there are changes
+        if git diff --quiet --exit-code .github/performance/; then
+          echo "No changes to performance data"
+        else
+          git add .github/performance/
+          git commit -m "perf: update performance baselines [$CI_COMMIT_SHA]"
+          git push https://oauth2:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git HEAD:${CI_COMMIT_REF_NAME}
+        fi
+      else
+        echo "No metrics.json found - skipping baseline storage"
+      fi
+
+  only:
+    - master
+    - main
+
+  allow_failure: true
+
+# Overall Status
+final-status:
+  stage: store
+  image: python:3.12
+
+  dependencies:
+    - e2e-performance
+    - verify-gates
+    - generate-report
+
+  script:
+    - |
+      echo "=== E2E Test Suite Status ==="
+
+      if [ -f gate_verification.log ]; then
+        tail -10 gate_verification.log
+      fi
+
+      if [ -f performance_report.md ]; then
+        echo ""
+        echo "=== Performance Report ==="
+        head -30 performance_report.md
+      fi
+
+      echo ""
+      echo "✅ All CI/CD stages completed"
+
+  when: always
+
+  allow_failure: true

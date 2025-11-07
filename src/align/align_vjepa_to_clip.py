@@ -1,5 +1,6 @@
-import numpy as np
 from typing import Tuple
+
+import numpy as np
 
 
 def fit_linear_head(v_embs, t_embs, lam=1e-2):

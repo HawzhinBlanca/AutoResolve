@@ -4,23 +4,22 @@ AI-Powered Scene Detection with Multiple ML Models
 Advanced scene boundary detection, shot classification, and visual analysis
 """
 
+import json
+import logging
+import warnings
+from collections import deque
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
 import cv2
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from typing import List, Dict, Tuple, Optional, Any
-from dataclasses import dataclass
-from enum import Enum
-import logging
-from pathlib import Path
-import json
-from collections import deque
-import time
-from scipy import signal
-from sklearn.cluster import DBSCAN
 from skimage.metrics import structural_similarity as ssim
-import warnings
+from sklearn.cluster import DBSCAN
 
 warnings.filterwarnings("ignore")
 
@@ -195,6 +194,53 @@ class AISceneDetector:
         self.threshold = 0.7
         self.window_size = 5  # frames
 
+    def _calculate_audio_change(
+        self, video_path: str, frame_num: int, fps: float, window_size_s: float = 0.5
+    ) -> float:
+        """Calculate audio energy change around a specific frame."""
+        import av
+        import numpy as np
+
+        try:
+            with av.open(video_path) as container:
+                if not container.streams.audio:
+                    return 0.0
+
+                audio_stream = container.streams.audio[0]
+                sample_rate = audio_stream.rate
+
+                start_time = (frame_num / fps) - (window_size_s / 2)
+                end_time = (frame_num / fps) + (window_size_s / 2)
+
+                container.seek(int(start_time * av.time_base))
+
+                samples_before = []
+                samples_after = []
+
+                for frame in container.decode(audio_stream):
+                    frame_time = frame.pts * audio_stream.time_base
+                    if frame_time > end_time:
+                        break
+
+                    audio_data = frame.to_ndarray().mean(axis=0)  # Mono
+                    if frame_time < (frame_num / fps):
+                        samples_before.append(audio_data)
+                    else:
+                        samples_after.append(audio_data)
+
+                if not samples_before or not samples_after:
+                    return 0.0
+
+                energy_before = np.mean(np.concatenate(samples_before) ** 2)
+                energy_after = np.mean(np.concatenate(samples_after) ** 2)
+
+                # Return relative change
+                return abs(energy_after - energy_before) / (energy_before + 1e-6)
+
+        except Exception as e:
+            logger.warning(f"Could not analyze audio change: {e}")
+            return 0.0
+
     def detect_scenes(
         self, video_path: str, progress_callback=None
     ) -> Tuple[List[Scene], List[SceneBoundary]]:
@@ -237,6 +283,8 @@ class AISceneDetector:
             if prev_frame is not None:
                 motion = self._calculate_optical_flow(prev_frame, processed_frame)
                 motion_buffer.append(motion)
+            else:
+                motion_buffer.append(0)  # Pad for first frame
 
             # Detect scene boundary
             if len(frame_buffer) == self.window_size:
@@ -247,7 +295,7 @@ class AISceneDetector:
                 if is_boundary and confidence > self.threshold:
                     # Calculate change metrics
                     visual_change = self._calculate_visual_change(frame_buffer)
-                    audio_change = 0.0  # Placeholder for audio analysis
+                    audio_change = self._calculate_audio_change(video_path, frame_num, fps)
                     motion_change = np.mean(motion_buffer[-3:]) if motion_buffer else 0.0
 
                     boundary = SceneBoundary(
@@ -268,6 +316,8 @@ class AISceneDetector:
                             current_scene_start,
                             frame_num,
                             fps,
+                            motion_buffer[current_scene_start:frame_num],
+                            video_path,
                         )
                         scenes.append(scene)
                         current_scene_start = frame_num
@@ -284,7 +334,12 @@ class AISceneDetector:
         # Add final scene
         if frame_num - current_scene_start > self.min_scene_duration * fps:
             scene = self._analyze_scene(
-                feature_buffer[current_scene_start:], current_scene_start, frame_num, fps
+                feature_buffer[current_scene_start:],
+                current_scene_start,
+                frame_num,
+                fps,
+                motion_buffer[current_scene_start:],
+                video_path,
             )
             scenes.append(scene)
 
@@ -436,8 +491,42 @@ class AISceneDetector:
         # All increasing or all decreasing indicates fade
         return np.all(diff > 0) or np.all(diff < 0)
 
+    def _get_frames_for_scene(
+        self, video_path: str, start_frame: int, end_frame: int
+    ) -> List[np.ndarray]:
+        """Extract frames for a specific scene."""
+        import cv2
+
+        frames = []
+        cap = cv2.VideoCapture(video_path)
+        if not cap.isOpened():
+            return []
+        cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
+        for i in range(start_frame, end_frame):
+            ret, frame = cap.read()
+            if not ret:
+                break
+            frames.append(frame)
+        cap.release()
+        return frames
+
+    def _detect_key_objects(self, scene_frames: List[np.ndarray]) -> List[str]:
+        """
+        Detect key objects in a scene.
+        NOTE: This is a placeholder. A real implementation would use an
+        object detection model like YOLO or Faster R-CNN.
+        """
+        # For now, we return an empty list as we don't have an object detection model.
+        return []
+
     def _analyze_scene(
-        self, features: List[np.ndarray], start_frame: int, end_frame: int, fps: float
+        self,
+        features: List[np.ndarray],
+        start_frame: int,
+        end_frame: int,
+        fps: float,
+        motion_data: List[float],
+        video_path: str,
     ) -> Scene:
         """Analyze a scene segment"""
 
@@ -449,27 +538,41 @@ class AISceneDetector:
                 shot_logits, emotion_logits = self.transformer_analyzer(feature_tensor)
 
                 # Get predictions
-                shot_type_idx = torch.argmax(shot_logits[0, -1]).item()
-                emotion_idx = torch.argmax(emotion_logits[0, -1]).item()
+                shot_probs = F.softmax(shot_logits[0, -1], dim=0)
+                shot_confidence, shot_type_idx = torch.max(shot_probs, 0)
+
+                emotion_probs = F.softmax(emotion_logits[0, -1], dim=0)
+                emotion_confidence, emotion_idx = torch.max(emotion_probs, 0)
         else:
-            shot_type_idx = 0
-            emotion_idx = 0
+            shot_type_idx = torch.tensor(0)
+            shot_confidence = torch.tensor(0.0)
+            emotion_idx = torch.tensor(0)
+            emotion_confidence = torch.tensor(0.0)
 
         # Map to enums
         shot_types = list(ShotType)
         emotions = ["neutral", "happy", "sad", "angry", "surprised", "fearful", "disgusted"]
 
-        shot_type = shot_types[min(shot_type_idx, len(shot_types) - 1)]
-        emotional_tone = emotions[min(emotion_idx, len(emotions) - 1)]
+        shot_type = shot_types[min(shot_type_idx.item(), len(shot_types) - 1)]
+        emotional_tone = emotions[min(emotion_idx.item(), len(emotions) - 1)]
 
         # Calculate scene properties
         duration = (end_frame - start_frame) / fps
 
-        # Placeholder values for demo
-        dominant_color = (128, 128, 128)
-        avg_motion = 0.5
-        key_objects = ["person", "background"]
-        confidence = 0.85
+        scene_frames = self._get_frames_for_scene(video_path, start_frame, end_frame)
+
+        if scene_frames:
+            # Dominant color
+            avg_color_per_row = np.average(np.average(scene_frames, axis=0), axis=0)
+            dominant_color = tuple(np.average(avg_color_per_row, axis=0).astype(int))
+        else:
+            dominant_color = (128, 128, 128)
+
+        avg_motion = np.mean(motion_data) if motion_data else 0.0
+        key_objects = self._detect_key_objects(scene_frames)
+
+        # Combined confidence
+        confidence = (shot_confidence.item() + emotion_confidence.item()) / 2.0
 
         return Scene(
             start_frame=start_frame,
@@ -596,13 +699,3 @@ def detect_scenes_ai(video_path: str, output_path: Optional[str] = None) -> Dict
         detector.save_timeline(scenes, boundaries, output_path)
 
     return result
-
-
-if __name__ == "__main__":
-    # Test scene detection
-    test_video = "/Users/hawzhin/Videos/test_30s.mp4"
-    if Path(test_video).exists():
-        result = detect_scenes_ai(test_video, "scene_timeline.json")
-        print(f"Detected {result['scenes']} scenes")
-        print(f"Found {result['boundaries']} boundaries")
-        print(f"Grouped into {result['clusters']} clusters")

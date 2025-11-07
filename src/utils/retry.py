@@ -3,15 +3,16 @@ Production-grade retry and error recovery utilities
 AutoResolve v3.2 Enterprise Reliability Module
 """
 
-import time
-import random
 import logging
+import random
+import time
 from functools import wraps
-from typing import Callable, Any, Type, Tuple
+from typing import Any, Callable, Tuple, Type
 
 # Optional imports
 try:
     import requests
+
     HAS_REQUESTS = True
 except ImportError:
     requests = None

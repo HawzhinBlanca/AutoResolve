@@ -1,5 +1,6 @@
 # AutoResolve v3.2 - Production Dockerfile
-FROM python:3.11-slim as base
+# CRITICAL FIX: Use Python 3.12 to match project requirements
+FROM python:3.12-slim as base
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
@@ -34,14 +35,15 @@ RUN mkdir -p logs exports temp artifacts/cache
 # Set Python path
 ENV PYTHONPATH=/app/src
 
+# CRITICAL FIX: Validate environment variables before startup
+# HIGH PRIORITY FIX: Run database migrations before starting server
+COPY scripts/validate_env.py /app/scripts/validate_env.py
+COPY scripts/start_production.sh /app/scripts/start_production.sh
+RUN chmod +x /app/scripts/validate_env.py /app/scripts/start_production.sh
+
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
 
-# Production server with multiple workers
-CMD ["uvicorn", "backend_service_final:app", \
-     "--host", "0.0.0.0", \
-     "--port", "8000", \
-     "--workers", "4", \
-     "--log-level", "info", \
-     "--access-log"]
+# Production server with startup script
+CMD ["/app/scripts/start_production.sh"]

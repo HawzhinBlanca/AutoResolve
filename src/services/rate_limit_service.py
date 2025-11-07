@@ -3,18 +3,19 @@ Rate Limiting Service - Strategy pattern with configurable backends
 Follows SRP, Strategy Pattern, and dependency injection
 """
 
-import time
+import logging
 import threading
+import time
 from abc import ABC, abstractmethod
 from typing import Dict, Optional
-from fastapi import HTTPException, Request
-import logging
 
-from src.config.constants import (
-    RATE_LIMIT_PIPELINE_PER_MINUTE,
-    RATE_LIMIT_LOGIN_PER_MINUTE,
-    RATE_LIMIT_DOWNLOAD_PER_MINUTE,
+from fastapi import HTTPException, Request
+
+from src.backend.constants import (
     RATE_LIMIT_BUCKET_CLEANUP_MINUTES,
+    RATE_LIMIT_DOWNLOAD_PER_MINUTE,
+    RATE_LIMIT_LOGIN_PER_MINUTE,
+    RATE_LIMIT_PIPELINE_PER_MINUTE,
 )
 
 logger = logging.getLogger(__name__)
@@ -88,6 +89,11 @@ class InMemoryRateLimitBackend(RateLimitBackend):
 
         return len(keys_to_delete)
 
+    def clear(self) -> None:
+        """Reset all counters (primarily for tests)."""
+        with self._lock:
+            self._storage.clear()
+
 
 class RateLimitStrategy:
     """Strategy for rate limiting configuration"""
@@ -101,6 +107,11 @@ class RateLimitStrategy:
         """Generate rate limit key for client"""
         current_bucket = int(time.time() // self.window_seconds)
         return f"{self.name}:{client_id}:{current_bucket}"
+
+    @property
+    def max_requests(self) -> int:
+        """Backward compatible alias used by legacy tests."""
+        return self.limit
 
 
 class RateLimiter:
@@ -123,7 +134,9 @@ class RateLimiter:
     def register_strategy(self, name: str, limit: int, window_seconds: int = 60) -> None:
         """Register a new rate limit strategy"""
         self._strategies[name] = RateLimitStrategy(name, limit, window_seconds)
-        logger.info(f"Registered rate limit strategy: {name} ({limit} requests / {window_seconds}s)")
+        logger.info(
+            f"Registered rate limit strategy: {name} ({limit} requests / {window_seconds}s)"
+        )
 
     def check_rate_limit(self, client_id: str, strategy_name: str) -> None:
         """
@@ -191,6 +204,14 @@ class RateLimiter:
         logger.warning("Could not determine client ID for rate limiting")
         return "unknown"
 
+    def reset(self) -> None:
+        """Clear all rate limit counters (test helper)."""
+        if hasattr(self.backend, "clear"):
+            try:
+                self.backend.clear()
+            except Exception as exc:  # pragma: no cover - defensive
+                logger.debug(f"Failed to clear rate limiter backend: {exc}")
+
 
 # Singleton instance for application-wide use
 _rate_limiter: Optional[RateLimiter] = None
@@ -223,4 +244,3 @@ def rate_limit(strategy_name: str):
         limiter.check_rate_limit(client_id, strategy_name)
 
     return _check_rate_limit
-

@@ -1,6 +1,6 @@
-# AutoResolve v3.2
+# AutoResolve v3.2 – Single-User Resolve 20.2.2 Assistant
 
-**Enterprise-grade AI-powered video editing pipeline** that automatically processes videos through silence removal, scene analysis, B-roll selection, and timeline generation.
+**Single-operator Python + Lua automation for DaVinci Resolve 20.2.2** that smartly processes videos through silence removal, scene analysis, B-roll selection, and timeline generation.
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI 0.111](https://img.shields.io/badge/FastAPI-0.111-green.svg)](https://fastapi.tiangolo.com/)
@@ -15,9 +15,19 @@
 - **🎨 AI-Powered Scene Analysis**: V-JEPA and CLIP embeddings for semantic understanding
 - **📽️ B-roll Selection**: Automatically suggests relevant B-roll clips
 - **⚡ Lightning Fast**: 927x realtime processing (30min video in <2s)
-- **🔒 Enterprise Security**: Multi-layer validation, rate limiting, JWT authentication
+- **🧠 Python + Lua Resolve Control**: Python services drive Resolve’s Lua scripting bridge for feature-complete automation
+- **🔐 Single-User Safeguards**: No accounts, collaboration, or shared timelines—everything is scoped to one operator on one workstation
 - **📊 Real-time Progress**: WebSocket updates with guaranteed 1.5s heartbeat
-- **🚀 Production Ready**: Docker support, monitoring, performance gates
+- **🚀 Local-First Deployment**: Docker support, monitoring, performance gates tuned for single-user workstations
+
+---
+
+## Single-User Scope & Resolve Coverage
+
+- AutoResolve is intentionally a **single-user desktop companion**. Multi-user collaboration, authentication layers, or shared tenancy must **not** be added now or in the future.
+- All automation layers rely on Python 3.12 services plus optional Resolve-side Lua macros, and they stay within the feature set validated in [`RESOLVE_API_COMPLETE_VERIFIED.md`](RESOLVE_API_COMPLETE_VERIFIED.md).
+- When planning enhancements, consult that document first; if a Resolve API method or behavior is not listed there for DaVinci Resolve 20.2.2, treat it as unsupported until you re-verify it.
+- Document the “Single-User Only” constraint inside every new feature proposal so contributors have a constant reminder to avoid multi-user scope creep.
 
 ---
 
@@ -72,7 +82,7 @@ make run
 # Or directly with uvicorn
 uvicorn backend_service_final:app --host 0.0.0.0 --port 8000 --reload
 
-# Production mode (4 workers)
+# Production mode (local high-performance single-user loop)
 make run-prod
 ```
 
@@ -313,7 +323,7 @@ pytest --cov=src --cov-report=html
 # Specific test suites
 pytest tests/integration/           # Integration tests
 pytest tests/test_validators.py    # Unit tests
-pytest src/tests/perf_sla_test.py  # Performance tests
+pytest tests/performance/perf_sla_test.py  # Performance tests
 ```
 
 ### Test Structure
@@ -328,7 +338,7 @@ tests/
 ├── test_memory_guard.py
 └── test_promotion_logic.py
 
-src/tests/                  # Performance and compliance tests
+tests/performance/          # Performance and compliance tests
 ├── perf_sla_test.py
 ├── memory_stress_test.py
 └── e2e_compliance_test.py
@@ -440,6 +450,8 @@ grep ERROR logs/autoresolve.log
 
 We welcome contributions! Please follow these guidelines:
 
+> **Single-User Policy:** Every change must preserve the single-operator scope. Do **not** add authentication, multi-tenant storage, shared timelines, or collaboration features. If you see work that might expand to multiple users, call it out and stop before opening a PR.
+
 1. **Fork the repository** and create a feature branch
 2. **Follow code style**:
    ```bash
@@ -510,6 +522,8 @@ Hawedit/
 └── logs/                          # Application logs (gitignored)
 ```
 
+> 🛑 **Single-User Reminder:** When creating new folders or services, keep them scoped to one operator and the verified Resolve 20.2.2 feature set—no multi-user state or collaboration layers.
+
 ---
 
 ## Performance Tuning
@@ -575,7 +589,7 @@ MIT License - see [LICENSE](LICENSE) file for details
 ### v3.2.0 (Current)
 - ✨ Complete pipeline with V-JEPA and CLIP embedders
 - ⚡ 927x realtime processing performance
-- 🔒 Enterprise security with multi-layer validation
+- 🔒 Single-user safeguards with local-only validation layers
 - 📊 Real-time WebSocket progress updates
 - 🚀 Production-ready deployment with Docker
 - 📝 Comprehensive API documentation

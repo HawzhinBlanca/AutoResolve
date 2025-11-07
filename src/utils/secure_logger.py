@@ -3,11 +3,11 @@ Secure logging with automatic PII sanitization
 Blueprint.md compliant logging module
 """
 
+import json
 import logging
 import re
-import json
-from typing import Any, Dict, List, Optional
 from pathlib import Path
+from typing import Any, Dict, Optional
 
 # Patterns to sanitize
 SENSITIVE_PATTERNS = [
@@ -18,6 +18,9 @@ SENSITIVE_PATTERNS = [
     (r'"password"\s*:\s*"[^"]*"', '"password":"[REDACTED]"'),  # Password fields
     (r'"token"\s*:\s*"[^"]*"', '"token":"[REDACTED]"'),  # Token fields
     (r'"api_key"\s*:\s*"[^"]*"', '"api_key":"[REDACTED]"'),  # API keys
+    (r"(password\s*[:=]\s*)(\"?)[^\"\s]+(\"?)", r"\1\2[REDACTED]\3"),  # Plain password labels
+    (r"(token\s*[:=]\s*)(\"?)[^\"\s]+(\"?)", r"\1\2[REDACTED]\3"),  # Plain token labels
+    (r"(api[_\s-]*key\s*[:=]\s*)(\"?)[^\"\s]+(\"?)", r"\1\2[REDACTED]\3"),  # Plain API keys
     (r"/Users/[^/\s]+", "/Users/[USER]"),  # User paths
     (r"\/home\/[^\/\s]+", "/home/[USER]"),  # Linux home paths
 ]

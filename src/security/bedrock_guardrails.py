@@ -7,6 +7,7 @@ AutoResolve Security Module for AWS Bedrock Guardrails
 import logging
 import os
 from typing import Any, Dict, List, Optional
+
 import boto3
 from botocore.exceptions import ClientError, NoCredentialsError
 

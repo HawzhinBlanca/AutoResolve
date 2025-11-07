@@ -1,18 +1,20 @@
 """Comprehensive tests for director/creative_director.py - Phase 2+"""
-import pytest
-import numpy as np
-from unittest.mock import Mock, MagicMock, patch
+
 from pathlib import Path
+from unittest.mock import MagicMock, Mock, patch
+
+import numpy as np
+import pytest
 
 
 class TestAnalyzeVideoFunction:
     """Test analyze_video orchestration"""
 
-    @patch('src.director.creative_director.av')
-    @patch('src.director.creative_director.detect_story_beats')
-    @patch('src.director.creative_director.analyze_tension')
-    @patch('src.director.creative_director.analyze_rhythm')
-    @patch('src.director.creative_director.detect_continuity')
+    @patch("src.director.creative_director.av")
+    @patch("src.director.creative_director.detect_story_beats")
+    @patch("src.director.creative_director.analyze_tension")
+    @patch("src.director.creative_director.analyze_rhythm")
+    @patch("src.director.creative_director.detect_continuity")
     def test_analyze_video_basic(self, mock_cont, mock_rhythm, mock_tension, mock_beats, mock_av):
         """Test analyze_video with all modules"""
         from src.director.creative_director import analyze_video
@@ -33,7 +35,7 @@ class TestAnalyzeVideoFunction:
         assert isinstance(result, dict)
         mock_av.open.assert_called_once()
 
-    @patch('src.director.creative_director.av')
+    @patch("src.director.creative_director.av")
     def test_analyze_video_no_video(self, mock_av):
         """Test analyze_video with invalid video"""
         from src.director.creative_director import analyze_video
@@ -84,7 +86,7 @@ class TestMakeCreativeDecisionsFunction:
             "rhythm": {
                 "fast_sections": [[0.0, 5.0], [15.0, 20.0]],
                 "slow_sections": [[5.0, 15.0]],
-                "beat_times": [1.0, 2.0, 3.0, 4.0]
+                "beat_times": [1.0, 2.0, 3.0, 4.0],
             }
         }
 
@@ -100,10 +102,7 @@ class TestEvaluateDirectorQualityFunction:
         """Test quality evaluation passing"""
         from src.director.creative_director import evaluate_director_quality
 
-        decisions = [
-            {"action": "cut", "time": 5.0},
-            {"action": "emphasis", "time": 10.0}
-        ]
+        decisions = [{"action": "cut", "time": 5.0}, {"action": "emphasis", "time": 10.0}]
         annotations = [[4.7, 5.3], [9.8, 10.2]]  # Overlapping annotations
 
         result = evaluate_director_quality(decisions, annotations)
@@ -136,14 +135,14 @@ class TestContinuityBetweenFunction:
             "dominant_colors": [[255, 0, 0]],
             "motion": {"magnitude": 1.0, "direction": 45},
             "objects": [{"class": "person"}],
-            "lighting": 0.5
+            "lighting": 0.5,
         }
         shot_b = {
             "color_histogram": np.ones(96) * 0.5,
             "dominant_colors": [[255, 0, 0]],
             "motion": {"magnitude": 1.0, "direction": 45},
             "objects": [{"class": "person"}],
-            "lighting": 0.5
+            "lighting": 0.5,
         }
 
         result = continuity_between(shot_a, shot_b)
@@ -182,8 +181,8 @@ class TestContinuityBetweenFunction:
 class TestMainEntry:
     """Test main() entry point"""
 
-    @patch('src.director.creative_director.sys.argv', ['script', '/test/video.mp4'])
-    @patch('src.director.creative_director.analyze_video')
+    @patch("src.director.creative_director.sys.argv", ["script", "/test/video.mp4"])
+    @patch("src.director.creative_director.analyze_video")
     def test_main_entry(self, mock_analyze):
         """Test main() function"""
         from src.director.creative_director import main

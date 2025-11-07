@@ -10,9 +10,9 @@ Analyzes video content to:
 """
 
 import logging
-from typing import Dict, Any, List, Optional
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional
 
 from src.config.features import get_config
 
