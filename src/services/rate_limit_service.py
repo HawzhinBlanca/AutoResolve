@@ -21,26 +21,7 @@ from src.backend.constants import (
 logger = logging.getLogger(__name__)
 
 
-class RateLimitBackend(ABC):
-    """Abstract backend for rate limit storage"""
-
-    @abstractmethod
-    def increment(self, key: str) -> int:
-        """Increment counter for key, return new count"""
-        pass
-
-    @abstractmethod
-    def get_count(self, key: str) -> int:
-        """Get current count for key"""
-        pass
-
-    @abstractmethod
-    def cleanup_expired(self) -> int:
-        """Remove expired keys, return count removed"""
-        pass
-
-
-class InMemoryRateLimitBackend(RateLimitBackend):
+class InMemoryRateLimitBackend:
     """
     Thread-safe in-memory rate limit backend.
     Suitable for single-instance deployments.
@@ -112,6 +93,9 @@ class RateLimitStrategy:
     def max_requests(self) -> int:
         """Backward compatible alias used by legacy tests."""
         return self.limit
+
+
+RateLimitBackend = InMemoryRateLimitBackend
 
 
 class RateLimiter:

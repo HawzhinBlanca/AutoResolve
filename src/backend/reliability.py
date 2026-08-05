@@ -18,7 +18,8 @@ import logging
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional, Set
+from typing import Any, Dict, List, Optional, Set
+
 
 logger = logging.getLogger(__name__)
 
@@ -210,7 +211,15 @@ class LRUTaskManager:
             self._tasks.move_to_end(task_id)  # Mark as recently used
             return True
 
+    async def list_tasks(self, status: Optional[str] = None) -> List[TaskInfo]:
+        """List managed tasks, optionally filtered by status."""
+        async with self._lock:
+            if status:
+                return [t for t in self._tasks.values() if t.status == status]
+            return list(self._tasks.values())
+
     async def remove_task(self, task_id: str) -> bool:
+
         """Remove a task from the manager."""
         async with self._lock:
             return self._tasks.pop(task_id, None) is not None

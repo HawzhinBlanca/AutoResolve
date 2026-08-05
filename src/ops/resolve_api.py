@@ -240,11 +240,42 @@ else:
         """
         Apply color grade to a clip.
 
-        NOTE: This generates a Resolve script that uses:
-        - SetLUT() - Real API (should be via GetNodeGraph().SetLUT(nodeIndex, lutPath))
-        - SetGrade() - NOT real API (placeholder, needs manual color grading in Resolve)
-        For production use, consider using Graph.SetLUT() or TimelineItem.SetCDL() instead.
+        Uses ResolveMCPClient for real CDL and LUT application if available,
+        otherwise falls back to generating and executing a Resolve script.
         """
+        try:
+            from src.ops.resolve_mcp_client import get_resolve_mcp_client
+            client = get_resolve_mcp_client()
+            if client and client.is_running:
+                lut_path = grade_data.get("lut_path")
+                if lut_path and lut_path != "None":
+                    client.set_lut("video", 1, clip_id, 1, lut_path)
+                
+                # Apply CDL if lift/gamma/gain parameters are present
+                if any(k in grade_data for k in ("lift", "gamma", "gain", "sat")):
+                    cdl_data = {
+                        "slope": [
+                            grade_data.get("gain", {}).get("r", 1.0),
+                            grade_data.get("gain", {}).get("g", 1.0),
+                            grade_data.get("gain", {}).get("b", 1.0),
+                        ],
+                        "offset": [
+                            grade_data.get("lift", {}).get("r", 0.0),
+                            grade_data.get("lift", {}).get("g", 0.0),
+                            grade_data.get("lift", {}).get("b", 0.0),
+                        ],
+                        "power": [
+                            grade_data.get("gamma", {}).get("r", 1.0),
+                            grade_data.get("gamma", {}).get("g", 1.0),
+                            grade_data.get("gamma", {}).get("b", 1.0),
+                        ],
+                        "saturation": grade_data.get("sat", 1.0),
+                    }
+                    client.set_cdl("video", 1, clip_id, cdl_data)
+                return True
+        except Exception as e:
+            logger.debug(f"MCP color grade submission bypassed/fallback: {e}")
+
         script_content = self._generate_color_grade_script(clip_id, grade_data)
 
         with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as temp_script:

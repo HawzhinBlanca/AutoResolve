@@ -470,15 +470,18 @@ class PathValidator:
                             within_any_root = True
                             matched_root = root
                             break
-                    except AttributeError:
-                        # Fallback for Python 3.8
+                    except Exception:
+                        # Fallback for older versions or monkeypatched methods
                         try:
-                            requested_path.relative_to(root)
-                            within_any_root = True
-                            matched_root = root
-                            break
-                        except ValueError:
+                            root_str = os.path.abspath(str(root))
+                            req_str = os.path.abspath(str(requested_path))
+                            if os.path.commonpath([req_str, root_str]) == root_str:
+                                within_any_root = True
+                                matched_root = root
+                                break
+                        except Exception:
                             continue
+
 
                 if not within_any_root:
                     logger.error(

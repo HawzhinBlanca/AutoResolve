@@ -26,12 +26,13 @@ SEMANTIC_MODEL = "all-MiniLM-L6-v2"
 class ScriptSegment:
     """Parsed script segment"""
 
-    line_number: int
-    speaker: Optional[str]
-    text: str
+    text: str = ""
+    line_number: int = 1
+    speaker: Optional[str] = None
     start_time: Optional[float] = None
     end_time: Optional[float] = None
     tags: List[str] = field(default_factory=list)
+
 
 
 @dataclass

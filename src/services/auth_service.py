@@ -23,19 +23,7 @@ from src.backend.constants import MIN_PASSWORD_LENGTH as AUTH_MIN_PASSWORD_LENGT
 logger = logging.getLogger(__name__)
 
 
-class PasswordHasher(ABC):
-    """Abstract password hasher for dependency injection"""
-
-    @abstractmethod
-    def hash_password(self, password: str) -> str:
-        pass
-
-    @abstractmethod
-    def verify_password(self, password: str, hashed: str) -> bool:
-        pass
-
-
-class BcryptHasher(PasswordHasher):
+class BcryptHasher:
     """Bcrypt password hasher implementation"""
 
     def hash_password(self, password: str) -> str:
@@ -47,6 +35,10 @@ class BcryptHasher(PasswordHasher):
         except Exception as e:
             logger.error(f"Password verification failed: {e}")
             return False
+
+
+PasswordHasher = BcryptHasher
+
 
 
 class TokenManager:

@@ -129,22 +129,45 @@ class MultiCamSync:
         try:
             logger.info(f"Extracting audio from {video_file.name}...")
 
-            # Load audio using librosa
-            y, sr = self.librosa.load(
-                str(video_file),
-                sr=self.config.audio_sample_rate,
-                duration=max_duration,
-                mono=True,  # Convert to mono for sync
-            )
+            # Extract wav using ffmpeg and read via wave + numpy (zero dependency)
+            import tempfile, subprocess, os
+            from src.ops.silence import _read_wav_mono_float32
 
-            duration = len(y) / sr
-            logger.debug(f"Extracted {duration:.2f}s of audio at {sr}Hz " f"({len(y)} samples)")
+            tmp_wav_fd, tmp_wav = tempfile.mkstemp(suffix=".wav", prefix="autoresolve_sync_")
+            os.close(tmp_wav_fd)
+            try:
+                cmd = ["ffmpeg", "-i", str(video_file), "-ac", "1", "-ar", str(self.config.audio_sample_rate or 22050), "-f", "wav", "-y", tmp_wav]
+                if max_duration:
+                    cmd.extend(["-t", str(max_duration)])
+                res = subprocess.run(cmd, capture_output=True, timeout=30)
+                if res.returncode == 0 and os.path.exists(tmp_wav):
+                    sr, y = _read_wav_mono_float32(tmp_wav)
+                    duration = len(y) / sr
+                    logger.debug(f"Extracted {duration:.2f}s of audio at {sr}Hz ({len(y)} samples)")
+                    return y, sr
+            finally:
+                if os.path.exists(tmp_wav):
+                    try:
+                        os.remove(tmp_wav)
+                    except Exception:
+                        pass
 
-            return y, sr
+            # Fallback to librosa
+            if self.librosa:
+                y, sr = self.librosa.load(
+                    str(video_file),
+                    sr=self.config.audio_sample_rate,
+                    duration=max_duration,
+                    mono=True,
+                )
+                return y, sr
+
+            raise RuntimeError("Could not extract audio")
 
         except Exception as e:
             logger.error(f"Failed to extract audio: {e}")
             raise MultiCamSyncError(f"Audio extraction failed: {e}") from e
+
 
     def calculate_offset(
         self, reference_audio: np.ndarray, target_audio: np.ndarray, sample_rate: int
@@ -298,24 +321,39 @@ class MultiCamSync:
         return result
 
     def create_multicam_timeline(
-        self, sync_result: SyncResult, resolve_remote, timeline_name: str = "Multi-Cam"
+        self, sync_result: SyncResult, resolve_remote=None, timeline_name: str = "Multi-Cam"
     ) -> Any:
         """
-        Create synced multi-cam timeline in Resolve.
-
-        Args:
-            sync_result: SyncResult from sync_clips()
-            resolve_remote: ResolveRemote instance
-            timeline_name: Name for timeline
-
-        Returns:
-            Created timeline object
-
-        Raises:
-            MultiCamSyncError: If timeline creation fails
+        Create synced multi-cam timeline in Resolve using direct API or MCP client.
         """
-        if not resolve_remote.connected:
+        # Try MCP client if resolve_remote is not connected
+        if not resolve_remote or not getattr(resolve_remote, "connected", False):
+            try:
+                from src.ops.resolve_mcp_client import get_resolve_mcp_client
+                client = get_resolve_mcp_client()
+                if client and client.is_running and client.is_resolve_running():
+                    # Create empty timeline
+                    t_res = client.create_timeline(timeline_name)
+                    # Import media
+                    file_paths = [c.file_path for c in sync_result.clips]
+                    client.import_media(file_paths)
+                    # Append clips with offsets
+                    clip_infos = []
+                    for idx, clip in enumerate(sync_result.clips, start=1):
+                        clip_infos.append({
+                            "mediaPoolItem": clip.file_path,
+                            "trackIndex": idx,
+                            "recordFrame": int(abs(clip.offset) * 30.0),
+                        })
+                    client.append_to_timeline(clip_infos)
+                    logger.info(f"Created multicam timeline '{timeline_name}' via MCP")
+                    return t_res
+            except Exception as e:
+                logger.warning(f"MCP multicam creation fallback: {e}")
+
+        if not resolve_remote or not getattr(resolve_remote, "connected", False):
             raise MultiCamSyncError("Not connected to Resolve")
+
 
         try:
             # Create timeline

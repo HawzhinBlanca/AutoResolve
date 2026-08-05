@@ -1,1 +1,0 @@
-"""Proxy tests package"""

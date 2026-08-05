@@ -166,14 +166,18 @@ class SecurityService:
             return [data]
 
         if isinstance(data, dict):
-            return [
-                str(value)
-                for value in data.values()
-                if value and isinstance(value, (str, int, float))
-            ]
+            texts = []
+            for k, v in data.items():
+                texts.extend(self._extract_text_content(k))
+                texts.extend(self._extract_text_content(v))
+            return texts
 
         if isinstance(data, list):
-            return [str(item) for item in data if item and isinstance(item, (str, int, float))]
+            texts = []
+            for item in data:
+                texts.extend(self._extract_text_content(item))
+            return texts
+
 
         return []
 

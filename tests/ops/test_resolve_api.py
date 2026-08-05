@@ -1,10 +1,7 @@
-"""Tests for ops/resolve_api.py"""
-
+import pytest
 from unittest.mock import Mock, patch
 
-import pytest
-
-from src.ops.resolve_api import ResolveAPI, create_timeline
+from src.ops.resolve_api import ResolveAPI
 
 
 class TestResolveAPI:

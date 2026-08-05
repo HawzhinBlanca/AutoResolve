@@ -456,7 +456,8 @@ class TestMixing:
         result = processor.mix_tracks(processor.tracks, normalize=True)
 
         assert result is not None
-        assert len(result) == 48000
+        assert result.shape[-1] == 48000
+
 
     def test_mix_tracks_with_volume(self, mock_processor_init):
         """Test mixing tracks with different volumes"""
@@ -537,7 +538,8 @@ class TestAdvancedFeatures:
         result = processor.auto_mix()
 
         assert result is not None
-        assert len(result) == 48000
+        assert result.shape[-1] == 48000
+
         assert not np.isnan(result).any()
 
 

@@ -123,59 +123,65 @@ if "shiboken6" not in sys.modules:
 
     sys.modules["shiboken6"] = _ShibokenStub
 
-if "torch" not in sys.modules:
-    torch_stub = types.ModuleType("torch")
+try:
+    import torch
+except ImportError:
+    if "torch" not in sys.modules:
+        torch_stub = types.ModuleType("torch")
 
-    class _CudaStub:
-        @staticmethod
-        def is_available() -> bool:
-            return False
+        class _CudaStub:
+            @staticmethod
+            def is_available() -> bool:
+                return False
 
-        @staticmethod
-        def manual_seed(_seed: int) -> None:
+            @staticmethod
+            def manual_seed(_seed: int) -> None:
+                pass
+
+            manual_seed_all = manual_seed
+
+            @staticmethod
+            def empty_cache() -> None:
+                pass
+
+            @staticmethod
+            def synchronize() -> None:
+                pass
+
+        class _MPSStub:
+            @staticmethod
+            def is_available() -> bool:
+                return False
+
+        class _BackendsStub:
+            cudnn = types.SimpleNamespace(deterministic=False, benchmark=False)
+            mps = _MPSStub
+
+        torch_stub.cuda = _CudaStub
+        torch_stub.backends = _BackendsStub()
+
+        def _manual_seed(_seed: int) -> None:
             pass
 
-        manual_seed_all = manual_seed
+        torch_stub.manual_seed = _manual_seed
 
-        @staticmethod
-        def empty_cache() -> None:
-            pass
+        sys.modules["torch"] = torch_stub
 
-        @staticmethod
-        def synchronize() -> None:
-            pass
+try:
+    import src.embedders.vjepa_embedder
+except Exception:
+    if "src.embedders.vjepa_embedder" not in sys.modules:
+        vjepa_stub = types.ModuleType("src.embedders.vjepa_embedder")
 
-    class _MPSStub:
-        @staticmethod
-        def is_available() -> bool:
-            return False
+        class _StubVJEPAEmbedder:
+            def __init__(self, *args, **kwargs):
+                pass
 
-    class _BackendsStub:
-        cudnn = types.SimpleNamespace(deterministic=False, benchmark=False)
-        mps = _MPSStub
+            def embed_segments(self, *args, **kwargs):
+                return ([{"emb": [0.0] * 768, "t0": 0.0, "t1": 1.0}], {})
 
-    torch_stub.cuda = _CudaStub
-    torch_stub.backends = _BackendsStub()
-
-    def _manual_seed(_seed: int) -> None:
-        pass
-
-    torch_stub.manual_seed = _manual_seed
-
-    sys.modules["torch"] = torch_stub
-
-if "src.embedders.vjepa_embedder" not in sys.modules:
-    vjepa_stub = types.ModuleType("src.embedders.vjepa_embedder")
-
-    class _StubVJEPAEmbedder:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def embed_segments(self, *args, **kwargs):
-            return ([{"emb": [0.0] * 768, "t0": 0.0, "t1": 1.0}], {})
-
-    vjepa_stub.VJEPAEmbedder = _StubVJEPAEmbedder
-    sys.modules["src.embedders.vjepa_embedder"] = vjepa_stub
+        vjepa_stub.VJEPAEmbedder = _StubVJEPAEmbedder
+        sys.modules["src.embedders.vjepa_embedder"] = vjepa_stub
 
 _SWIFT_STUB_CONTENT = """// AutoResolvePro Swift configuration stub for tests
 import Foundation

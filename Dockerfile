@@ -1,6 +1,7 @@
-# AutoResolve v3.2 - Production Dockerfile
+# AutoResolve v4.0 - Production Dockerfile
 # CRITICAL FIX: Use Python 3.12 to match project requirements
 FROM python:3.12-slim as base
+
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
@@ -45,5 +46,8 @@ RUN chmod +x /app/scripts/validate_env.py /app/scripts/start_production.sh
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
 
+EXPOSE 8000
+
 # Production server with startup script
 CMD ["/app/scripts/start_production.sh"]
+

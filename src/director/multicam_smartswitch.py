@@ -12,7 +12,8 @@ Architecture:
 
 import logging
 from dataclasses import dataclass
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
+
 
 import numpy as np
 
@@ -24,9 +25,11 @@ class CameraAngle:
     """Camera angle definition"""
 
     angle_id: str
-    track_index: int
-    description: str
+    track_index: int = 0
+    description: str = ""
+    name: str = ""
     priority: int = 1
+
 
 
 @dataclass
@@ -147,7 +150,16 @@ class SwitchingEngine:
     Template Method Pattern
     """
 
+    def __init__(self, resolve_api: Optional[Any] = None):
+        self.resolve_api = resolve_api
+
+    def select_angle(self, angles: List[CameraAngle], context: Optional[Dict] = None) -> Optional[CameraAngle]:
+        if not angles:
+            return None
+        return angles[0]
+
     def generate_switches(
+
         self, timeline, angles: List[CameraAngle], rules: List[SwitchRule]
     ) -> List[SwitchDecision]:
         """Generate switch decisions based on rules"""

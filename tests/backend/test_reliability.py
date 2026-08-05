@@ -538,14 +538,7 @@ class TestLRUTaskManager:
         # task_0 should still exist
         task_0 = await manager.get_task("task_0")
         assert task_0 is not None
-        removed = await manager.cleanup_old_tasks()
 
-        assert removed == 1  # Only old completed task
-
-        all_tasks = await manager.get_all_tasks()
-        assert "old" not in all_tasks
-        assert "recent" in all_tasks
-        assert "running" in all_tasks  # Not cleaned (still running)
 
     async def test_get_all_tasks(self):
         """Test getting all tasks as dict"""

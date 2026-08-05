@@ -9,6 +9,9 @@ from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 
+pytestmark = [pytest.mark.resolve, pytest.mark.slow]
+
+
 from src.resolve.davinci_api import (
     DaVinciResolveAPI,
     ResolveClip,

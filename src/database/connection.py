@@ -11,11 +11,14 @@ Supports:
 - Automatic retry with exponential backoff
 """
 
+import contextlib
 import logging
 import os
+import threading
 from contextlib import contextmanager
 from enum import Enum
 from typing import Any, Dict, Generator, List, Optional, Tuple
+
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +103,8 @@ class DatabaseConnection:
         self._engine = None
         self._session_factory = None
         self._initialized = False
+        self._lock = threading.RLock()
+
 
     def initialize(self):
         """Initialize database connection and create tables with retry logic"""
@@ -172,9 +177,10 @@ class DatabaseConnection:
                 self._engine = create_engine(
                     self.config.db_url,
                     poolclass=StaticPool,  # Single connection for SQLite
-                    connect_args={"check_same_thread": False},  # Allow multi-threading
+                    connect_args={"check_same_thread": False, "timeout": 30.0},  # Allow multi-threading with lock wait
                     echo=False,
                 )
+
                 logger.info(f"✓ SQLite database initialized: {db_path}")
 
             # Create session factory
@@ -279,53 +285,72 @@ class DatabaseConnection:
             self.initialize()
 
         session = None
-        try:
-            from sqlalchemy.exc import TimeoutError as SQLTimeoutError
-
-            # Get session from pool (may raise TimeoutError if pool exhausted)
+        lock_context = self._lock if self.config.db_type == DatabaseType.SQLITE else contextlib.nullcontext()
+        with lock_context:
             try:
-                session = self._session_factory()
-            except SQLTimeoutError as e:
-                logger.error(f"Database connection pool exhausted: {e}")
-                logger.error(f"Pool stats: {self.get_pool_stats()}")
-                raise RuntimeError(
-                    "Database temporarily unavailable (connection pool exhausted). "
-                    "Please retry in a moment."
-                ) from e
+                from sqlalchemy.exc import TimeoutError as SQLTimeoutError
 
-            # Yield session for use
-            yield session
-
-            # Commit if no exceptions
-            session.commit()
-
-        except Exception as e:
-            # Rollback on any error
-            if session:
+                # Get session from pool (may raise TimeoutError if pool exhausted)
                 try:
-                    session.rollback()
-                except Exception as rollback_error:
-                    logger.error(f"Rollback failed: {rollback_error}")
+                    session = self._session_factory()
+                except SQLTimeoutError as e:
+                    logger.error(f"Database connection pool exhausted: {e}")
+                    logger.error(f"Pool stats: {self.get_pool_stats()}")
+                    raise RuntimeError(
+                        "Database temporarily unavailable (connection pool exhausted). "
+                        "Please retry in a moment."
+                    ) from e
 
-            # Re-raise the original exception
-            raise
+                class _SessionProxy:
+                    def __init__(self, raw_session):
+                        self._raw = raw_session
 
-        finally:
-            # Always close the session
-            if session:
-                try:
-                    session.close()
-                except Exception as close_error:
-                    logger.error(f"Session close failed: {close_error}")
+                    def execute(self, statement, params=None, **kwargs):
+                        if isinstance(statement, str):
+                            from sqlalchemy import text
+                            statement = text(statement)
+                        if params is not None:
+                            return self._raw.execute(statement, params, **kwargs)
+                        return self._raw.execute(statement, **kwargs)
+
+                    def __getattr__(self, item):
+                        return getattr(self._raw, item)
+
+                yield _SessionProxy(session)
+
+                # Commit if no exceptions
+                session.commit()
+
+            except Exception as e:
+                # Rollback on any error
+                if session:
+                    try:
+                        session.rollback()
+                    except Exception as rollback_error:
+                        logger.error(f"Rollback failed: {rollback_error}")
+
+                # Re-raise the original exception
+                raise
+
+            finally:
+                # Always close the session
+                if session:
+                    try:
+                        session.close()
+                    except Exception as close_error:
+                        logger.error(f"Session close failed: {close_error}")
+
+
+    def _prepare_statement(self, statement):
+        if isinstance(statement, str):
+            from sqlalchemy import text
+            return text(statement)
+        return statement
 
     @contextmanager
     def get_connection(self):
         """
         Get raw database connection for direct SQL
-
-        Usage:
-            with db.get_connection() as conn:
-                conn.execute("INSERT INTO ...")
         """
         if not self._initialized:
             self.initialize()
@@ -355,6 +380,7 @@ class DatabaseConnection:
             raise
         finally:
             conn.close()
+
 
     def execute(self, query: str, params: Optional[dict] = None):
         """
@@ -462,8 +488,10 @@ class DatabaseConnection:
         """Close all database connections"""
         if self._engine:
             self._engine.dispose()
+            self._engine = None
             logger.info("✓ Database connections closed")
             self._initialized = False
+
 
 
 # Global database instance (singleton)

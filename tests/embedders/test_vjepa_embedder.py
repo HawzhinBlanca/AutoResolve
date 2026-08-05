@@ -7,7 +7,8 @@ import pytest
 import torch
 
 # Mark as torch-dependent - will be skipped in CI
-pytestmark = [pytest.mark.unit, pytest.mark.torch, pytest.mark.requires_torch]
+pytestmark = [pytest.mark.unit, pytest.mark.torch, pytest.mark.requires_torch, pytest.mark.slow]
+
 
 from src.embedders.vjepa_embedder import (
     DividedSpaceTimeAttention,
@@ -422,5 +423,3 @@ class TestVJEPAEmbedderEmbedding:
         with pytest.raises(Exception):
             embedder.embed_segments("/invalid/video.mp4")
 
-
-pytestmark = [pytest.mark.unit, pytest.mark.torch, pytest.mark.requires_torch]

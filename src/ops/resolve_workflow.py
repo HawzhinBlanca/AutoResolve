@@ -58,14 +58,26 @@ class ResolveWorkflow:
             self._init_resolve_api()
 
     def _init_resolve_api(self):
-        """Initialize Resolve API connection"""
+        """Initialize Resolve API connection (direct or MCP)"""
         try:
             self.resolve = dvr.scriptapp("Resolve")
             if self.resolve:
                 self.method = "api"
-                logger.info("Connected to Resolve via API")
+                logger.info("Connected to Resolve via direct API")
+                return
         except Exception as e:
-            logger.warning(f"Could not connect to Resolve: {e}")
+            logger.warning(f"Could not connect to Resolve via direct API: {e}")
+
+        try:
+            from src.ops.resolve_mcp_client import get_resolve_mcp_client
+            client = get_resolve_mcp_client()
+            if client and client.is_running and client.is_resolve_running():
+                self.mcp_client = client
+                self.method = "mcp"
+                logger.info("Connected to Resolve via MCP client")
+        except Exception as e:
+            logger.warning(f"Could not connect to Resolve via MCP client: {e}")
+
 
     def create_project(self, project_name: str) -> bool:
         """Create or open a Resolve project"""

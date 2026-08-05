@@ -51,14 +51,19 @@ class TestSecurityCompliance:
     def test_valid_paths_allowed(self):
         """Test that valid paths are accepted"""
         # Create a temp file in allowed directory
-        with tempfile.NamedTemporaryFile(dir="/tmp", suffix=".mp4", delete=False) as tmp:
+        videos_dir = Path.cwd() / "videos"
+        videos_dir.mkdir(exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=videos_dir, suffix=".mp4", delete=False) as tmp:
             tmp_path = tmp.name
 
         try:
             validated = validate_video_path(tmp_path)
-            assert validated == tmp_path
+            assert Path(validated).resolve() == Path(tmp_path).resolve()
         finally:
-            os.unlink(tmp_path)
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+
+
 
     def test_command_injection_prevention(self):
         """Test command injection prevention"""

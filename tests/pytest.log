@@ -1,0 +1,479 @@
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpzngt5piw
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpzngt5piw
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from ALLOWED_MEDIA_ROOTS
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmp2hq2pkv9
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: ALLOWED_MEDIA_ROOTS env var
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmp2hq2pkv9
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpidf6is4b
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpidf6is4b
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Path validated successfully (TOCTOU-safe): /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpidf6is4b/test.mp4
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpi81veh3j
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpi81veh3j
+2026-08-05 09:56:59 [   ERROR] src.security.path_validator: Path traversal attempt detected: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/pytest-of-hawzhin/pytest-52/test_validate_path_outside_roo0/outside.mp4
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmp_nx1ozh_
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmp_nx1ozh_
+2026-08-05 09:56:59 [ WARNING] src.security.path_validator: Path does not exist: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmp_nx1ozh_/nonexistent.mp4
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmphg7sc1cv
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmphg7sc1cv
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmp4fsc3ffb
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmp4fsc3ffb
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpiwwu3r0x
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpiwwu3r0x
+2026-08-05 09:56:59 [ WARNING] src.security.path_validator: Path contains forbidden pattern '/etc/': ../../../etc/passwd
+2026-08-05 09:56:59 [ WARNING] src.security.path_validator: Path does not exist: /Users/outside/file.mp4
+2026-08-05 09:56:59 [ WARNING] src.security.path_validator: Path contains forbidden pattern '/etc/': ./../../../etc/passwd
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpme3n2oav
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpme3n2oav
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Output path validated: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpme3n2oav/output.mp4
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpyq3qs71r
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpyq3qs71r
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Created parent directory: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpyq3qs71r/subdir
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Output path validated: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpyq3qs71r/subdir/output.mp4
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmp9bdptw46
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmp9bdptw46
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmp4w9ylpb_
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmp4w9ylpb_
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/tmp
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/tmp
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/tmp
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/tmp
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/tmp
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/tmp
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/tmp
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/tmp
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/tmp
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/tmp
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from ALLOWED_MEDIA_ROOTS
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmppl_5b6ok
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: ALLOWED_MEDIA_ROOTS env var
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmppl_5b6ok
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Path validated successfully (TOCTOU-safe): /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmppl_5b6ok/test.mp4
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from ALLOWED_MEDIA_ROOTS
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpsduw7vqp
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: ALLOWED_MEDIA_ROOTS env var
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpsduw7vqp
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Output path validated: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpsduw7vqp/output.mp4
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpmpxu05ek
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpmpxu05ek
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Path validated successfully (TOCTOU-safe): /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpmpxu05ek/test.mp4
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpf07i9l06
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpf07i9l06
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Path validated successfully (TOCTOU-safe): /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpf07i9l06/subdir/test.mp4
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Initializing PathValidator...
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: Using 1 media roots from explicit parameter
+2026-08-05 09:56:59 [   DEBUG] src.security.path_validator: Validated media root: /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpnetfh2bx
+2026-08-05 09:56:59 [    INFO] src.security.path_validator: PathValidator initialized successfully:
+  - Configuration source: explicit_parameter
+  - Media roots: 1
+  - Strict mode: False
+  - Allow symlinks: False
+  - Allowed extensions: 14
+2026-08-05 09:56:59 [    INFO] src.security.path_validator:   [1] /private/var/folders/7d/jcmsj249459d99kpf572jywr0000gn/T/tmpnetfh2bx
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Command injection attempt detected: rm -rf
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Command injection attempt detected: rm -rf
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Command injection attempt detected: exec(
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Command injection attempt detected: eval(
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Command injection attempt detected: system(
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Command injection attempt detected: DROP TABLE
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Command injection attempt detected: passwd
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Path traversal attempt detected: ..\..\..\
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Command injection attempt detected: passwd
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Path traversal attempt detected: /etc/shadow
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Script injection attempt detected: <script
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Script injection attempt detected: javascript:
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Script injection attempt detected: onload=
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Script injection attempt detected: onerror=
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Size limit exceeded: 51201 > 51200
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Request size limit exceeded: 5013890 > 512000
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Command injection attempt detected: rm -rf
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Command injection attempt detected: exec(
+2026-08-05 09:56:59 [ WARNING] src.services.security_service: Command injection attempt detected: rm -rf
+2026-08-05 09:56:59 [    INFO] src.config.features: Loaded FeaturesConfig from environment: FeaturesConfig(resolve=ResolveConfig(host='127.0.0.1', port=9000, timeout=30, auto_connect=True, api_key=None), transcript=TranscriptConfig(emphasis_keywords=['important', 'key point', 'remember', 'the thing is', 'what i mean', 'listen', 'crucial', 'essential'], filler_words=['um', 'uh', 'like', 'you know', 'sort of', 'basically'], min_confidence=0.7, min_segment_length=1.0), beat_sync=BeatSyncConfig(enabled=True, snap_tolerance=0.15, min_tempo=60.0, max_tempo=180.0, hop_length=512), face_framing=FaceFramingConfig(enabled=True, min_face_size=0.15, ideal_face_size=0.25, max_zoom=2.0, confidence_threshold=0.7, check_interval=30), chapter=ChapterConfig(min_chapter_length=30.0, max_chapter_length=600.0, topic_overlap_threshold=0.3, youtube_format=True), multicam=MultiCamConfig(sync_method='audio', audio_sample_rate=48000, max_offset=60.0, sync_accuracy=100), enable_resolve_control=True, enable_transcript_analysis=True, enable_beat_sync=True, enable_face_framing=True, enable_chapter_generation=True, enable_multicam_sync=True, max_parallel_jobs=4, cache_enabled=True, verbose_logging=False)
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connecting to Resolve (attempt 1/3)...
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connected to DaVinci Resolve 18.5.0
+2026-08-05 09:56:59 [   ERROR] src.resolve.resolve_remote: Failed to import Resolve API: API not found
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connecting to Resolve (attempt 1/3)...
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connected to DaVinci Resolve 18.5.0
+2026-08-05 09:56:59 [   DEBUG] src.resolve.resolve_remote: Already connected to Resolve
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connecting to Resolve (attempt 1/3)...
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connected to DaVinci Resolve 18.5.0
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connecting to Resolve (attempt 1/3)...
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connected to DaVinci Resolve 18.5.0
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Created timeline 'Test Timeline' (3840x2160 @ 24.0fps)
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connecting to Resolve (attempt 1/3)...
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connected to DaVinci Resolve 18.5.0
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Added clip '/path/to/video.mp4' to track 1 (frames 0-100)
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connecting to Resolve (attempt 1/3)...
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connected to DaVinci Resolve 18.5.0
+2026-08-05 09:56:59 [   DEBUG] src.resolve.resolve_remote: Added marker 'Test Marker' at frame 100
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connecting to Resolve (attempt 1/3)...
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connected to DaVinci Resolve 18.5.0
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connecting to Resolve (attempt 1/3)...
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connected to DaVinci Resolve 18.5.0
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Set render settings: mp4 (H264)
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connecting to Resolve (attempt 1/3)...
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connected to DaVinci Resolve 18.5.0
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Started render job job_123
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connecting to Resolve (attempt 1/3)...
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connected to DaVinci Resolve 18.5.0
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connecting to Resolve (attempt 1/3)...
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connected to DaVinci Resolve 18.5.0
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Disconnected from Resolve
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connecting to Resolve (attempt 1/3)...
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Connected to DaVinci Resolve 18.5.0
+2026-08-05 09:56:59 [    INFO] src.resolve.resolve_remote: Disconnected from Resolve
+2026-08-05 09:56:59 [   DEBUG] src.audio.beat_detector: Snapped cut at 1.05s to beat at 1.00s (offset: 0.050s)
+2026-08-05 09:56:59 [   DEBUG] src.audio.beat_detector: Cut at 2.50s too far from nearest beat (0.500s > 0.150s)
+2026-08-05 09:56:59 [   DEBUG] src.audio.beat_detector: Cut at 3.80s too far from nearest beat (0.200s > 0.150s)
+2026-08-05 09:56:59 [ WARNING] src.audio.beat_detector: No beats available for snapping
+2026-08-05 09:56:59 [    INFO] src.audio.beat_detector: Generated 4 beat markers (every 4 beats)
+2026-08-05 09:56:59 [    INFO] src.audio.beat_detector: Suggested 5 cut points (~2.0s segments)
+2026-08-05 09:56:59 [ WARNING] src.ai.face_framing: DNN models not found, using Haar Cascade fallback. Download models for better accuracy.
+2026-08-05 09:56:59 [ WARNING] src.ai.face_framing: DNN models not found, using Haar Cascade fallback. Download models for better accuracy.
+2026-08-05 09:56:59 [ WARNING] src.ai.face_framing: DNN models not found, using Haar Cascade fallback. Download models for better accuracy.
+2026-08-05 09:56:59 [ WARNING] src.ai.face_framing: DNN models not found, using Haar Cascade fallback. Download models for better accuracy.
+2026-08-05 09:56:59 [ WARNING] src.ai.face_framing: DNN models not found, using Haar Cascade fallback. Download models for better accuracy.
+2026-08-05 09:56:59 [    INFO] sentence_transformers.SentenceTransformer: Load pretrained SentenceTransformer: all-MiniLM-L6-v2
+2026-08-05 09:56:59 [   DEBUG] urllib3.connectionpool: Starting new HTTPS connection (1): huggingface.co:443
+2026-08-05 09:57:00 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:00 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:00 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config_sentence_transformers.json HTTP/1.1" 307 0
+2026-08-05 09:57:00 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config_sentence_transformers.json HTTP/1.1" 200 0
+2026-08-05 09:57:00 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/README.md HTTP/1.1" 307 0
+2026-08-05 09:57:00 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/README.md HTTP/1.1" 200 0
+2026-08-05 09:57:00 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:01 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:01 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/sentence_bert_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:01 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:01 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config.json HTTP/1.1" 307 0
+2026-08-05 09:57:01 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config.json HTTP/1.1" 200 0
+2026-08-05 09:57:01 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:02 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:02 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "GET /api/models/sentence-transformers/all-MiniLM-L6-v2/revision/main HTTP/1.1" 200 None
+2026-08-05 09:57:02 [    INFO] sentence_transformers.SentenceTransformer: Use pytorch device_name: mps
+2026-08-05 09:57:02 [    INFO] src.director.chapter_generator: Loaded sentence-transformers for topic detection
+2026-08-05 09:57:02 [    INFO] sentence_transformers.SentenceTransformer: Load pretrained SentenceTransformer: all-MiniLM-L6-v2
+2026-08-05 09:57:02 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:02 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:02 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config_sentence_transformers.json HTTP/1.1" 307 0
+2026-08-05 09:57:02 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config_sentence_transformers.json HTTP/1.1" 200 0
+2026-08-05 09:57:03 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/README.md HTTP/1.1" 307 0
+2026-08-05 09:57:03 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/README.md HTTP/1.1" 200 0
+2026-08-05 09:57:03 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:03 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:03 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/sentence_bert_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:03 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:03 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config.json HTTP/1.1" 307 0
+2026-08-05 09:57:03 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config.json HTTP/1.1" 200 0
+2026-08-05 09:57:04 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:04 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:04 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "GET /api/models/sentence-transformers/all-MiniLM-L6-v2/revision/main HTTP/1.1" 200 None
+2026-08-05 09:57:04 [    INFO] sentence_transformers.SentenceTransformer: Use pytorch device_name: mps
+2026-08-05 09:57:04 [    INFO] src.director.chapter_generator: Loaded sentence-transformers for topic detection
+2026-08-05 09:57:04 [    INFO] sentence_transformers.SentenceTransformer: Load pretrained SentenceTransformer: all-MiniLM-L6-v2
+2026-08-05 09:57:04 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:04 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:04 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config_sentence_transformers.json HTTP/1.1" 307 0
+2026-08-05 09:57:04 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config_sentence_transformers.json HTTP/1.1" 200 0
+2026-08-05 09:57:05 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/README.md HTTP/1.1" 307 0
+2026-08-05 09:57:05 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/README.md HTTP/1.1" 200 0
+2026-08-05 09:57:05 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:05 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:05 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/sentence_bert_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:05 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:05 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config.json HTTP/1.1" 307 0
+2026-08-05 09:57:06 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config.json HTTP/1.1" 200 0
+2026-08-05 09:57:06 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:06 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:06 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "GET /api/models/sentence-transformers/all-MiniLM-L6-v2/revision/main HTTP/1.1" 200 None
+2026-08-05 09:57:06 [    INFO] sentence_transformers.SentenceTransformer: Use pytorch device_name: mps
+2026-08-05 09:57:06 [    INFO] src.director.chapter_generator: Loaded sentence-transformers for topic detection
+2026-08-05 09:57:06 [    INFO] sentence_transformers.SentenceTransformer: Load pretrained SentenceTransformer: all-MiniLM-L6-v2
+2026-08-05 09:57:06 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:06 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:07 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config_sentence_transformers.json HTTP/1.1" 307 0
+2026-08-05 09:57:07 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config_sentence_transformers.json HTTP/1.1" 200 0
+2026-08-05 09:57:07 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/README.md HTTP/1.1" 307 0
+2026-08-05 09:57:07 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/README.md HTTP/1.1" 200 0
+2026-08-05 09:57:07 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:07 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:07 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/sentence_bert_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:07 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:08 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config.json HTTP/1.1" 307 0
+2026-08-05 09:57:08 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config.json HTTP/1.1" 200 0
+2026-08-05 09:57:08 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:08 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:08 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "GET /api/models/sentence-transformers/all-MiniLM-L6-v2/revision/main HTTP/1.1" 200 None
+2026-08-05 09:57:08 [    INFO] sentence_transformers.SentenceTransformer: Use pytorch device_name: mps
+2026-08-05 09:57:08 [    INFO] src.director.chapter_generator: Loaded sentence-transformers for topic detection
+2026-08-05 09:57:08 [    INFO] src.director.chapter_generator: Generating chapters for 80.0s video with 4 transcript segments
+2026-08-05 09:57:09 [    INFO] src.director.chapter_generator: Generated 1 chapters (avg duration: 80.0s)
+2026-08-05 09:57:09 [    INFO] sentence_transformers.SentenceTransformer: Load pretrained SentenceTransformer: all-MiniLM-L6-v2
+2026-08-05 09:57:09 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:09 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:09 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config_sentence_transformers.json HTTP/1.1" 307 0
+2026-08-05 09:57:09 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config_sentence_transformers.json HTTP/1.1" 200 0
+2026-08-05 09:57:09 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/README.md HTTP/1.1" 307 0
+2026-08-05 09:57:09 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/README.md HTTP/1.1" 200 0
+2026-08-05 09:57:10 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:10 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:10 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/sentence_bert_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:10 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:10 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config.json HTTP/1.1" 307 0
+2026-08-05 09:57:10 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config.json HTTP/1.1" 200 0
+2026-08-05 09:57:10 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:11 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:11 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "GET /api/models/sentence-transformers/all-MiniLM-L6-v2/revision/main HTTP/1.1" 200 None
+2026-08-05 09:57:11 [    INFO] sentence_transformers.SentenceTransformer: Use pytorch device_name: mps
+2026-08-05 09:57:11 [    INFO] src.director.chapter_generator: Loaded sentence-transformers for topic detection
+2026-08-05 09:57:11 [    INFO] sentence_transformers.SentenceTransformer: Load pretrained SentenceTransformer: all-MiniLM-L6-v2
+2026-08-05 09:57:11 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:11 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:11 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config_sentence_transformers.json HTTP/1.1" 307 0
+2026-08-05 09:57:11 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config_sentence_transformers.json HTTP/1.1" 200 0
+2026-08-05 09:57:12 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/README.md HTTP/1.1" 307 0
+2026-08-05 09:57:12 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/README.md HTTP/1.1" 200 0
+2026-08-05 09:57:12 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:12 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:12 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/sentence_bert_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:12 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:12 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config.json HTTP/1.1" 307 0
+2026-08-05 09:57:12 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config.json HTTP/1.1" 200 0
+2026-08-05 09:57:13 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:13 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:13 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "GET /api/models/sentence-transformers/all-MiniLM-L6-v2/revision/main HTTP/1.1" 200 None
+2026-08-05 09:57:13 [    INFO] sentence_transformers.SentenceTransformer: Use pytorch device_name: mps
+2026-08-05 09:57:13 [    INFO] src.director.chapter_generator: Loaded sentence-transformers for topic detection
+2026-08-05 09:57:13 [    INFO] src.ops.multicam_sync: Multi-cam sync available (scipy + librosa)
+2026-08-05 09:57:13 [    INFO] src.ops.multicam_sync: Multi-cam sync available (scipy + librosa)
+2026-08-05 09:57:13 [    INFO] src.ops.multicam_sync: Multi-cam sync available (scipy + librosa)
+2026-08-05 09:57:13 [    INFO] src.ops.multicam_sync: Multi-cam sync available (scipy + librosa)
+2026-08-05 09:57:13 [   DEBUG] src.ops.multicam_sync: Calculated offset: 0.000s (confidence: 0.19)
+2026-08-05 09:57:13 [    INFO] src.ops.multicam_sync: Multi-cam sync available (scipy + librosa)
+2026-08-05 09:57:13 [    INFO] src.ops.multicam_sync: Multi-cam sync available (scipy + librosa)
+2026-08-05 09:57:13 [    INFO] src.ops.multicam_sync: Multi-cam sync available (scipy + librosa)
+2026-08-05 09:57:13 [    INFO] sentence_transformers.SentenceTransformer: Load pretrained SentenceTransformer: all-MiniLM-L6-v2
+2026-08-05 09:57:13 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:13 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:13 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config_sentence_transformers.json HTTP/1.1" 307 0
+2026-08-05 09:57:13 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config_sentence_transformers.json HTTP/1.1" 200 0
+2026-08-05 09:57:14 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/README.md HTTP/1.1" 307 0
+2026-08-05 09:57:14 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/README.md HTTP/1.1" 200 0
+2026-08-05 09:57:14 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:14 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:14 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/sentence_bert_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:14 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:14 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config.json HTTP/1.1" 307 0
+2026-08-05 09:57:14 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config.json HTTP/1.1" 200 0
+2026-08-05 09:57:15 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:15 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:15 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "GET /api/models/sentence-transformers/all-MiniLM-L6-v2/revision/main HTTP/1.1" 200 None
+2026-08-05 09:57:15 [    INFO] sentence_transformers.SentenceTransformer: Use pytorch device_name: mps
+2026-08-05 09:57:15 [    INFO] src.director.chapter_generator: Loaded sentence-transformers for topic detection
+2026-08-05 09:57:15 [ WARNING] src.ai.face_framing: DNN models not found, using Haar Cascade fallback. Download models for better accuracy.
+2026-08-05 09:57:15 [    INFO] src.ops.multicam_sync: Multi-cam sync available (scipy + librosa)
+2026-08-05 09:57:15 [ WARNING] src.ai.face_framing: DNN models not found, using Haar Cascade fallback. Download models for better accuracy.
+2026-08-05 09:57:15 [    INFO] sentence_transformers.SentenceTransformer: Load pretrained SentenceTransformer: all-MiniLM-L6-v2
+2026-08-05 09:57:15 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:16 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:16 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config_sentence_transformers.json HTTP/1.1" 307 0
+2026-08-05 09:57:16 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config_sentence_transformers.json HTTP/1.1" 200 0
+2026-08-05 09:57:16 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/README.md HTTP/1.1" 307 0
+2026-08-05 09:57:16 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/README.md HTTP/1.1" 200 0
+2026-08-05 09:57:16 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json HTTP/1.1" 307 0
+2026-08-05 09:57:16 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/modules.json HTTP/1.1" 200 0
+2026-08-05 09:57:16 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/sentence_bert_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:17 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/sentence_bert_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:17 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/config.json HTTP/1.1" 307 0
+2026-08-05 09:57:17 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config.json HTTP/1.1" 200 0
+2026-08-05 09:57:17 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer_config.json HTTP/1.1" 307 0
+2026-08-05 09:57:17 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "HEAD /api/resolve-cache/models/sentence-transformers/all-MiniLM-L6-v2/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer_config.json HTTP/1.1" 200 0
+2026-08-05 09:57:17 [   DEBUG] urllib3.connectionpool: https://huggingface.co:443 "GET /api/models/sentence-transformers/all-MiniLM-L6-v2/revision/main HTTP/1.1" 200 None
+2026-08-05 09:57:17 [    INFO] sentence_transformers.SentenceTransformer: Use pytorch device_name: mps
+2026-08-05 09:57:17 [    INFO] src.director.chapter_generator: Loaded sentence-transformers for topic detection
+2026-08-05 09:57:17 [    INFO] src.ops.multicam_sync: Multi-cam sync available (scipy + librosa)
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 5 key moments: 3 high-value, 2 low-value
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 5 key moments: 3 high-value, 2 low-value
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 5 key moments: 3 high-value, 2 low-value
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 5 key moments: 3 high-value, 2 low-value
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 5 key moments: 3 high-value, 2 low-value
+2026-08-05 09:57:17 [ WARNING] src.director.transcript_director: Invalid transcript format
+2026-08-05 09:57:17 [ WARNING] src.director.transcript_director: Invalid transcript format
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 0 key moments: 0 high-value, 0 low-value
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 0 key moments: 0 high-value, 0 low-value
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Generated 4 markers from transcript
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Generated 4 markers from transcript
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 5 key moments: 3 high-value, 2 low-value
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Suggested 2 potential cuts
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 5 key moments: 3 high-value, 2 low-value
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 0 key moments: 0 high-value, 0 low-value
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 10 key moments: 0 high-value, 10 low-value
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 4 key moments: 3 high-value, 1 low-value
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Generated 4 markers from transcript
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 4 key moments: 3 high-value, 1 low-value
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Suggested 1 potential cuts
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 4 key moments: 3 high-value, 1 low-value
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Found 0 key moments: 0 high-value, 0 low-value
+2026-08-05 09:57:17 [    INFO] src.director.transcript_director: Generated 1000 markers from transcript

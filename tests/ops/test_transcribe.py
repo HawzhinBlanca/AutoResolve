@@ -48,10 +48,12 @@ class TestTranscriber:
 
             transcriber = Transcriber(model="base")
 
-            result = transcriber.transcribe_video(str(video))
+            result, metrics = transcriber.transcribe_video(str(video))
 
             assert isinstance(result, dict)
+            assert isinstance(metrics, dict)
             assert "segments" in result or "error" in result
+
 
 
 class TestGlobalFunctions:

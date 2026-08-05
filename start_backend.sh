@@ -11,7 +11,8 @@ export AUTORESOLVE_ENV=dev
 export JWT_SECRET=dev-test-secret-$(python3 -c 'import secrets; print(secrets.token_hex(16))')
 
 # Set allowed media roots (only existing directories)
-export ALLOWED_MEDIA_ROOTS="/Users/hawzhin/Hawedit/uploads,/Users/hawzhin/Hawedit/media,/Users/hawzhin/Hawedit/tests/fixtures"
+export ALLOWED_MEDIA_ROOTS="$PWD/uploads,$PWD/media,$PWD/assets,$PWD/tests/fixtures"
+
 
 # Start server
 nohup python3 -m uvicorn backend_service_final:app --host 0.0.0.0 --port 8000 --reload > backend.log 2>&1 &

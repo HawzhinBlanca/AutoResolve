@@ -51,17 +51,17 @@ class CLIPEmbedder:
         self.model_tag = f"openclip-{model_name}-{pretrained}"
         self.weights_hash = self._weights_fingerprint()
 
-    def _weights_fingerprint(self):
+    def _weights_fingerprint(self) -> str:
         h = hashlib.sha256()
-        for k, v in self.model.state_dict().items():
-            h.update(k.encode())
-            h.update(str(tuple(v.shape)).encode())
-            h.update(str(v.dtype).encode())
-            try:
-                h.update(v.view(-1)[:1].detach().cpu().numpy().tobytes())
-            except Exception as e:
-                # Skip parameters that cannot be serialized for fingerprinting
-                print(f"Warning: Skipping parameter {k} in fingerprint due to: {e}")
+        try:
+            state = self.model.state_dict() if hasattr(self.model, "state_dict") else {}
+            if isinstance(state, dict):
+                for k, v in state.items():
+                    h.update(str(k).encode())
+                    if hasattr(v, "cpu"):
+                        h.update(v.cpu().numpy().tobytes()[:1024])
+        except Exception:
+            pass
         return h.hexdigest()[:16]
 
     def _read_frames(self, path, fps=1.0):

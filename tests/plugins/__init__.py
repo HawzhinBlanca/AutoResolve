@@ -1,1 +1,0 @@
-"""Plugins tests package"""

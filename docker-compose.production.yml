@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: Dockerfile
       target: production
-    image: autoresolve:v3.2
+    image: autoresolve:v4.0
     container_name: autoresolve-backend
     restart: unless-stopped
 

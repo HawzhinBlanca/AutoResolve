@@ -281,7 +281,9 @@ class TestChapterGenerator:
         assert "Test Video" in formatted
         assert "Chapters:" in formatted
         assert "00:00 - Introduction" in formatted
-        assert "01:00 - Main Content" in formatted
+        assert "00:30 - Main Content" in formatted
+        assert "01:00 - Conclusion" in formatted
+
 
     def test_chapter_duration(self):
         """Test chapter duration property"""

@@ -6,7 +6,9 @@ No multi-user or collaborative features are allowed.
 """
 
 import asyncio
+from contextlib import asynccontextmanager
 import json
+
 import logging
 import os
 import re
@@ -221,38 +223,20 @@ def _resolve_backend_version() -> str:
     version_path = Path(__file__).resolve().parent / "VERSION"
     try:
         version = version_path.read_text().strip()
-        return version or "unknown"
+        return version or "5.0.0"
     except FileNotFoundError:
-        return "unknown"
+        return "5.0.0"
+
 
 
 BACKEND_VERSION = _resolve_backend_version()
-app = FastAPI(title="AutoResolve Backend", version=BACKEND_VERSION)
-
-# Mount static files for GUI
-STATIC_DIR = Path(__file__).parent / "static"
-if STATIC_DIR.exists():
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-
-    # PERFORMANCE FIX: Add cache headers for static files via middleware
-    @app.middleware("http")
-    async def add_static_cache_headers(request, call_next):
-        response = await call_next(request)
-        if request.url.path.startswith("/static"):
-            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-        return response
 
 
-# PHASE 2 FIX: Startup/Shutdown events for resource management
-@app.on_event("startup")
-async def startup_event():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     """
-    Application startup
-
-    PHASE 2 FIXES:
-    - Start background task cleanup
-    - Validate configuration
-    - Initialize managers
+    Application lifespan manager (Modern FastAPI replacement for on_event)
+    Handles startup configuration validation and shutdown resource cleanup.
     """
     logger.info("🚀 AutoResolve Backend starting...")
 
@@ -262,7 +246,6 @@ async def startup_event():
     else:
         logger.warning("⚠️ Configuration has issues (see logs)")
 
-    # CRITICAL: Validate required dependencies
     startup_errors = []
 
     # Check database connection
@@ -277,13 +260,22 @@ async def startup_event():
         logger.error(f"❌ {error_msg}")
         startup_errors.append(error_msg)
 
-    # Check Resolve API availability (non-blocking warning)
+    # Check Resolve API availability (direct API or MCP server)
     try:
         from src.resolve.davinci_api import DaVinciResolveAPI
+        from src.ops.resolve_mcp_client import get_resolve_mcp_client
 
         resolve_api = DaVinciResolveAPI()
-        if resolve_api.resolve:
-            logger.info("✓ DaVinci Resolve API available")
+        mcp_available = False
+        try:
+            mcp_client = get_resolve_mcp_client()
+            mcp_available = mcp_client.is_running and mcp_client.is_resolve_running()
+        except Exception:
+            mcp_available = False
+
+        if resolve_api.resolve or mcp_available:
+            mode_str = " (via MCP)" if mcp_available else ""
+            logger.info(f"✓ DaVinci Resolve API available{mode_str}")
         else:
             logger.warning("⚠️ DaVinci Resolve not running - some features will be unavailable")
     except Exception as e:
@@ -301,44 +293,47 @@ async def startup_event():
             logger.error(f"❌ {error_msg}")
             startup_errors.append(error_msg)
 
-    # Fail fast in production if critical dependencies are missing
     if startup_errors and env in {"prod", "production"}:
         logger.critical("❌ Startup validation failed. Application will not start.")
         raise RuntimeError(f"Startup validation failed: {'; '.join(startup_errors)}")
 
     # Start background cleanup scheduler
-    await _background_scheduler.start(interval_seconds=3600)  # Every hour
+    await _background_scheduler.start(interval_seconds=3600)
     logger.info("✓ Background task cleanup started")
-
     logger.info(f"✓ Backend ready - Version {BACKEND_VERSION}")
 
+    yield
 
-@app.on_event("shutdown")
-async def shutdown_event():
-    """
-    Application shutdown
-
-    PHASE 2 FIXES:
-    - Stop background tasks
-    - Close all WebSockets
-    - Cleanup resources
-    """
+    # Shutdown logic
     logger.info("🛑 AutoResolve Backend shutting down...")
-
-    # Stop background scheduler
     await _background_scheduler.stop()
     logger.info("✓ Background tasks stopped")
 
-    # Close all WebSocket connections
     closed_count = await _websocket_manager.close_all()
     logger.info(f"✓ Closed {closed_count} WebSocket connections")
 
-    # Final cleanup
+    try:
+        from src.ops.resolve_mcp_client import shutdown_resolve_mcp
+        shutdown_resolve_mcp()
+    except Exception:
+        pass
+
     stats = _task_manager.get_stats()
     logger.info(f"✓ Task stats: {stats['total_tasks']} tasks, {stats['eviction_count']} evicted")
-
     logger.info("✓ Shutdown complete")
-    logger.info(f"Mounted static files from {STATIC_DIR}")
+
+
+app = FastAPI(title="AutoResolve Backend", version=BACKEND_VERSION, lifespan=lifespan)
+
+# Include modular APIRouters
+from src.routers import auth_router, health_router, render_router, timeline_router
+
+app.include_router(health_router)
+app.include_router(auth_router)
+app.include_router(timeline_router)
+app.include_router(render_router)
+
+
 
 
 # Security Headers Middleware
@@ -675,18 +670,28 @@ async def health_status() -> Dict[str, Any]:
     # Check Resolve API (non-blocking)
     try:
         from src.resolve.davinci_api import DaVinciResolveAPI
+        from src.ops.resolve_mcp_client import get_resolve_mcp_client
         from src.utils.circuit_breaker import get_resolve_circuit_breaker
 
         resolve_api = DaVinciResolveAPI()
         resolve_available = resolve_api.resolve is not None
+        mcp_available = False
+        try:
+            mcp_client = get_resolve_mcp_client()
+            mcp_available = mcp_client.is_running and mcp_client.is_resolve_running()
+        except Exception:
+            mcp_available = False
+
+        is_available = resolve_available or mcp_available
 
         # Check circuit breaker status
         circuit_breaker = get_resolve_circuit_breaker()
         circuit_state = circuit_breaker.get_state().value
 
         health_status["checks"]["resolve_api"] = {
-            "status": "available" if resolve_available else "unavailable",
+            "status": "available" if is_available else "unavailable",
             "circuit_breaker": circuit_state,
+            "engine": "mcp" if mcp_available else ("direct" if resolve_available else "none"),
         }
 
         if circuit_state == "open":
@@ -698,6 +703,7 @@ async def health_status() -> Dict[str, Any]:
                 sanitize_error(e, "resolve_api") if hasattr(e, "__class__") else "Check failed"
             ),
         }
+
 
     # Check memory usage (optional - psutil may not be available)
     try:

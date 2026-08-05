@@ -1,1 +1,0 @@
-"""Scoring tests package"""

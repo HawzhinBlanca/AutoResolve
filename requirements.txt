@@ -22,7 +22,10 @@ scipy==1.11.4  # Signal processing for multi-cam sync
 
 # Audio Processing / Transcription
 faster-whisper==1.2.1
+setuptools==69.5.1  # Provides pkg_resources for librosa in Python 3.12
+
 librosa==0.10.1  # Beat detection and music analysis
+
 soundfile==0.12.1
 pyloudnorm==0.1.1
 

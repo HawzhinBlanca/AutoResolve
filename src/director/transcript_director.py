@@ -124,12 +124,13 @@ class TranscriptDirector:
                 )
 
             # Detect pauses (silence in transcript)
-            if len(text) < 5 and duration > 2.0:
+            if ("[pause]" in text.lower() or len(text) < 5) and duration > 2.0:
                 moments.append(
                     KeyMoment(
                         time=time, type="pause", importance=0.1, text="[pause]", confidence=1.0
                     )
                 )
+
 
         # Sort by importance
         moments.sort(key=lambda m: m.importance, reverse=True)

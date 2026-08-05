@@ -283,12 +283,18 @@ def test_validate_path_relative_to_fallback(monkeypatch, tmp_path):
 
     validator = PathValidator(media_roots=[str(root)])
 
+    original_is_relative_to = getattr(Path, "is_relative_to", None)
+
     def fake_is_relative_to(self, other):
         raise AttributeError("not available")
 
     monkeypatch.setattr(Path, "is_relative_to", fake_is_relative_to, raising=False)
 
-    assert validator.validate_path(str(file_path)) == file_path.resolve()
+    try:
+        assert validator.validate_path(str(file_path)) == file_path.resolve()
+    finally:
+        if original_is_relative_to:
+            monkeypatch.setattr(Path, "is_relative_to", original_is_relative_to, raising=False)
 
 
 @pytest.mark.parametrize(

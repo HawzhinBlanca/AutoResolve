@@ -1,4 +1,4 @@
-# AutoResolve v3.2 - Production Makefile
+# AutoResolve v4.0 - Production Makefile
 # Complete operational commands for development, testing, and production
 
 .PHONY: help install test clean run stop health benchmark verify-all setup eval-ablate bench-vjepa bench-clip director-analyze transcribe silence-cut shortsify
@@ -12,7 +12,8 @@ NC := \033[0m # No Color
 PY := python3
 
 help: ## Show this help message
-	@echo "$(GREEN)AutoResolve v3.2 - Production Commands$(NC)"
+	@echo "$(GREEN)AutoResolve v4.0 - Production Commands$(NC)"
+
 	@echo "========================================="
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "$(YELLOW)%-20s$(NC) %s\n", $$1, $$2}'
 

@@ -344,9 +344,13 @@ class BeatDetector:
             cut_points.append(best_beat.time)
             current_time = best_beat.time
 
+
+        cut_points = [c for c in cut_points if c <= analysis.duration]
         logger.info(f"Suggested {len(cut_points)} cut points " f"(~{segment_length:.1f}s segments)")
 
         return cut_points
+
+
 
     def analyze_tempo_changes(
         self, audio_path: str, window_size: float = 10.0

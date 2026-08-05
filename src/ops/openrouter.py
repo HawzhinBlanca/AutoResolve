@@ -13,7 +13,18 @@ from typing import Dict, List, Optional
 from openai import OpenAI
 
 from src.security.bedrock_guardrails import validate_content_safety
-from src.security.pytector_wrapper import scan_strict
+
+
+def scan_strict(data: dict) -> None:
+    try:
+        import pytector  # type: ignore
+
+        res = pytector.scan(data, mode="strict")
+        if res and isinstance(res, dict) and (res.get("flagged") or res.get("detected")):
+            raise ValueError(f"Security scan failed: {res}")
+    except ImportError:
+        pass
+
 
 
 class OpenRouterClient:

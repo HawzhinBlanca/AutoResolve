@@ -3,7 +3,8 @@
 import asyncio
 import tempfile
 from pathlib import Path
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, Mock, mock_open, patch
+
 
 import pytest
 
@@ -74,13 +75,18 @@ class TestCompletePipelineFlow:
             cache.get_vjepa.return_value = vjepa
             cache.get_clip.return_value = clip
 
-            with patch("src.broll.selector.get_embedder_cache", return_value=cache):
+            with (
+                patch("src.broll.selector.get_embedder_cache", return_value=cache),
+                patch("src.broll.selector.os.path.exists", return_value=True),
+                patch("builtins.open", mock_open(read_data='{"clips": []}')),
+            ):
                 selector = BrollSelector(library_manifest="datasets/library/stock_manifest.json")
 
                 result, metrics = selector.select_broll(mock_video, transcript)
 
                 assert isinstance(result, dict)
                 assert isinstance(metrics, dict)
+
 
     def test_pipeline_timeline_creation_to_export(self, tmp_path):
         """Test pipeline: timeline creation -> export"""

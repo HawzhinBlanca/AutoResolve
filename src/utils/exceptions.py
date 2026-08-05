@@ -21,6 +21,11 @@ logger = logging.getLogger(__name__)
 
 AutoResolveError = AutoResolveException
 BackendError = AutoResolveException  # Compatibility alias
+AuthenticationError = AutoResolveException
+ProcessingError = AutoResolveException
+RateLimitError = AutoResolveException
+ValidationError = AutoResolveException
+
 
 
 class SecurityError(AutoResolveException):

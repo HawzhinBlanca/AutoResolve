@@ -1,1 +1,0 @@
-"""Effects tests package"""

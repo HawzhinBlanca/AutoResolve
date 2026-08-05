@@ -62,14 +62,16 @@ class TestPathValidator:
         validated = validator.validate_path(str(test_file))
         assert validated == test_file.resolve()
 
-    def test_validate_path_outside_roots(self, temp_media_dir):
+    def test_validate_path_outside_roots(self, temp_media_dir, tmp_path):
         """Test rejection of path outside allowed roots"""
         validator = PathValidator(media_roots=[temp_media_dir])
+        outside_file = tmp_path / "outside.mp4"
+        outside_file.write_text("fake video content")
 
         # Try to access file outside allowed roots
         with pytest.raises(PathSecurityError) as exc_info:
-            validator.validate_path("/tmp/outside.mp4")
-        assert "Access denied" in str(exc_info.value)
+            validator.validate_path(str(outside_file))
+        assert "Access denied" in str(exc_info.value) or "outside" in str(exc_info.value).lower()
 
     def test_validate_path_nonexistent(self, temp_media_dir):
         """Test rejection of non-existent file"""
@@ -85,7 +87,7 @@ class TestPathValidator:
 
         with pytest.raises(PathSecurityError) as exc_info:
             validator.validate_path(temp_media_dir)
-        assert "Directory access not allowed" in str(exc_info.value)
+        assert "Not a regular file" in str(exc_info.value)
 
     def test_validate_path_invalid_extension(self, temp_media_dir):
         """Test rejection of invalid file extensions"""
