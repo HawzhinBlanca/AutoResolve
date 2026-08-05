@@ -1,305 +1,285 @@
 """
-Video Intelligence Report — Structured Output from Gemini Analysis
+Video Intelligence Schemas & Report — Pydantic Models
 
-Provides Pydantic models for the full Gemini video analysis output,
-plus a high-level orchestrator that runs the complete pipeline.
+These serve double duty:
+1. As `response_schema` for Gemini SDK structured output enforcement
+2. As the internal typed report format consumed by all downstream modules
+
+Architecture: One schema per analysis pass, assembled into VideoIntelligenceReport.
 """
+
+from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from enum import Enum
+from typing import Any, Dict, List, Literal, Optional
+
+from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
 
-@dataclass
-class TranscriptSegment:
+# ─── Pass 1: Transcription ──────────────────────────────────────────────
+
+
+class TranscriptSegment(BaseModel):
     """Single transcript segment with timing and speaker."""
-    t0: float
-    t1: float
-    text: str
-    speaker: Optional[str] = None
-    confidence: float = 0.9
+
+    t0: float = Field(description="Start time in seconds")
+    t1: float = Field(description="End time in seconds")
+    text: str = Field(description="Transcribed text in original language")
+    speaker: Optional[str] = Field(None, description="Speaker label (e.g., 'Speaker 1')")
+    confidence: float = Field(0.9, ge=0.0, le=1.0, description="Transcription confidence 0-1")
 
 
-@dataclass
-class SceneDescription:
-    """Visual description of a single scene."""
-    start: float
-    end: float
-    description: str
-    location: str = ""
-    time_of_day: str = ""
-    shot_type: str = ""
-    dominant_colors: List[str] = field(default_factory=list)
-    mood: str = ""
+class TranscriptSchema(BaseModel):
+    """Pass 1 response schema — transcription with speaker diarization."""
+
+    language: str = Field(description="ISO 639-1 language code (e.g., 'ku', 'ar', 'en')")
+    language_name: str = Field("", description="Human-readable language name")
+    segments: List[TranscriptSegment] = Field(default_factory=list)
 
 
-@dataclass
-class KeyMoment:
+# ─── Pass 2: Visual Scene Analysis ──────────────────────────────────────
+
+
+class SceneDescription(BaseModel):
+    """Visual description of a single scene/shot."""
+
+    start: float = Field(description="Scene start time in seconds")
+    end: float = Field(description="Scene end time in seconds")
+    description: str = Field(description="Natural language description of the scene")
+    location: str = Field("", description="Location type (indoor, outdoor, studio, etc.)")
+    time_of_day: str = Field("", description="Time of day if visible (morning, afternoon, night)")
+    shot_type: str = Field(
+        "",
+        description="Camera shot type: wide, medium, close-up, extreme close-up, aerial, POV",
+    )
+    dominant_colors: List[str] = Field(default_factory=list, description="Dominant color descriptions")
+    mood: str = Field("", description="Emotional mood of the scene")
+
+
+class KeyMoment(BaseModel):
     """An emotionally or editorially significant moment."""
-    time: float
-    type: str  # emotional_peak, laugh, dramatic_pause, reaction, key_point, surprise
-    description: str
-    importance: float = 0.5
+
+    time: float = Field(description="Timestamp in seconds")
+    type: str = Field(
+        description="Moment type: emotional_peak, laugh, dramatic_pause, reaction, key_point, surprise",
+    )
+    description: str = Field(description="What makes this moment significant")
+    importance: float = Field(0.5, ge=0.0, le=1.0, description="Importance score 0-1")
 
 
-@dataclass
-class Chapter:
+class BrollSuggestion(BaseModel):
+    """B-roll insertion recommendation with search query."""
+
+    insert_at: float = Field(description="Timestamp to insert B-roll (seconds)")
+    duration: float = Field(5.0, description="Suggested B-roll duration (seconds)")
+    search_query: str = Field(description="Stock footage search query (e.g., 'city skyline timelapse')")
+    reason: str = Field(description="Why B-roll is needed at this point")
+
+
+class ColorMoodAnalysis(BaseModel):
+    """Color palette and mood analysis."""
+
+    overall_palette: List[str] = Field(default_factory=list, description="Overall color palette")
+    overall_mood: str = Field("", description="Overall visual mood")
+    lut_recommendation: str = Field("", description="Recommended LUT or color grade style")
+
+
+class ScenesSchema(BaseModel):
+    """Pass 2 response schema — visual scene analysis, key moments, color, B-roll."""
+
+    scenes: List[SceneDescription] = Field(default_factory=list)
+    key_moments: List[KeyMoment] = Field(default_factory=list)
+    broll_suggestions: List[BrollSuggestion] = Field(default_factory=list)
+    color_mood: Optional[ColorMoodAnalysis] = None
+
+
+# ─── Pass 3: Editorial Intelligence ─────────────────────────────────────
+
+
+class Chapter(BaseModel):
     """YouTube-style chapter with title and summary."""
-    start: float
-    end: float
-    title: str
-    summary: str = ""
+
+    start: float = Field(description="Chapter start time in seconds")
+    end: float = Field(description="Chapter end time in seconds")
+    title: str = Field(description="Short, descriptive chapter title")
+    summary: str = Field("", description="One-sentence chapter summary")
 
 
-@dataclass
-class CutSuggestion:
+class CutSuggestion(BaseModel):
     """AI-suggested trim point."""
-    start: float
-    end: float
-    reason: str  # dead_air, repetition, tangent, filler, mistake
-    description: str
-    confidence: float = 0.5
+
+    start: float = Field(description="Cut region start (seconds)")
+    end: float = Field(description="Cut region end (seconds)")
+    reason: str = Field(description="Reason: dead_air, repetition, tangent, filler, mistake")
+    description: str = Field(description="What should be cut and why")
+    confidence: float = Field(0.5, ge=0.0, le=1.0)
 
 
-@dataclass
-class BrollSuggestion:
-    """B-roll insertion recommendation."""
-    insert_at: float
-    duration: float
-    search_query: str
-    reason: str
+class SpeakerInfo(BaseModel):
+    """Speaker diarization summary."""
+
+    id: str = Field(description="Speaker label")
+    speaking_time_pct: float = Field(0.0, description="Percentage of total speaking time")
+    description: str = Field("", description="Brief speaker description")
 
 
-@dataclass
-class AudioQualityReport:
+class AudioQualityReport(BaseModel):
     """Audio quality assessment."""
-    overall_rating: str = "unknown"  # good, fair, poor
-    background_noise: str = "unknown"  # low, medium, high
-    echo: bool = False
-    wind: bool = False
-    mic_proximity: str = "unknown"  # close, medium, far
-    recommendations: List[str] = field(default_factory=list)
+
+    overall_rating: str = Field("unknown", description="good, fair, or poor")
+    background_noise: str = Field("unknown", description="low, medium, or high")
+    echo: bool = Field(False)
+    wind: bool = Field(False)
+    mic_proximity: str = Field("unknown", description="close, medium, or far")
+    recommendations: List[str] = Field(default_factory=list)
 
 
-@dataclass
-class SpeakerInfo:
-    """Speaker diarization data."""
-    id: str
-    speaking_time_pct: float = 0.0
-    description: str = ""
+class EditorialSchema(BaseModel):
+    """Pass 3 response schema — editorial intelligence (needs transcript context)."""
+
+    chapters: List[Chapter] = Field(default_factory=list)
+    cut_suggestions: List[CutSuggestion] = Field(default_factory=list)
+    speakers: List[SpeakerInfo] = Field(default_factory=list)
+    audio_quality: Optional[AudioQualityReport] = None
+    editorial_notes: str = Field(
+        "", description="Free-form editorial advice for the video editor"
+    )
 
 
-@dataclass
-class ColorMoodAnalysis:
-    """Color and mood analysis."""
-    overall_palette: List[str] = field(default_factory=list)
-    overall_mood: str = ""
-    lut_recommendation: str = ""
-    per_scene_notes: List[Dict[str, Any]] = field(default_factory=list)
+# ─── Pass 4: Technical QC ───────────────────────────────────────────────
 
 
-@dataclass
-class TechnicalQCReport:
-    """Technical quality control."""
-    resolution_adequate: bool = True
-    needs_stabilization: bool = False
-    has_interlacing: bool = False
-    framerate_notes: str = ""
-    codec_notes: str = ""
+class TechnicalQCSchema(BaseModel):
+    """Pass 4 response schema — technical quality control."""
+
+    resolution_adequate: bool = Field(True, description="Is the resolution sufficient for delivery?")
+    needs_stabilization: bool = Field(False, description="Does the footage need stabilization?")
+    has_interlacing: bool = Field(False, description="Are there interlacing artifacts?")
+    framerate_notes: str = Field("", description="Framerate observations")
+    codec_notes: str = Field("", description="Codec and compression quality notes")
+    exposure_notes: str = Field("", description="Exposure and dynamic range observations")
+    focus_notes: str = Field("", description="Focus and sharpness observations")
 
 
-@dataclass
-class VideoIntelligenceReport:
+# ─── Assembled Report ───────────────────────────────────────────────────
+
+
+class PassResult(BaseModel):
+    """Result of a single analysis pass — tracks success/failure independently."""
+
+    pass_name: str
+    status: str = "pending"  # pending, running, completed, failed
+    duration_s: float = 0.0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+    error: Optional[str] = None
+
+
+class VideoIntelligenceReport(BaseModel):
     """
     Complete structured output from Gemini video analysis.
 
-    This is the single comprehensive report that all downstream modules
-    (creative director, transcript director, B-roll selector, etc.) consume.
+    Assembled from 4 independent analysis passes. Each pass can succeed or
+    fail independently — a failed scene pass doesn't prevent transcript delivery.
     """
+
     # Source metadata
     video_path: str = ""
     provider: str = ""
     model: str = ""
     analyzed_at: str = ""
+    file_session_name: str = ""
 
-    # Core analysis
+    # Pass 1: Transcription
     transcript_language: str = ""
-    transcript_segments: List[TranscriptSegment] = field(default_factory=list)
-    scenes: List[SceneDescription] = field(default_factory=list)
-    key_moments: List[KeyMoment] = field(default_factory=list)
-    chapters: List[Chapter] = field(default_factory=list)
-    cut_suggestions: List[CutSuggestion] = field(default_factory=list)
-    broll_suggestions: List[BrollSuggestion] = field(default_factory=list)
+    transcript_language_name: str = ""
+    transcript_segments: List[TranscriptSegment] = Field(default_factory=list)
 
-    # Quality analysis
+    # Pass 2: Visual Scenes
+    scenes: List[SceneDescription] = Field(default_factory=list)
+    key_moments: List[KeyMoment] = Field(default_factory=list)
+    broll_suggestions: List[BrollSuggestion] = Field(default_factory=list)
     color_mood: Optional[ColorMoodAnalysis] = None
+
+    # Pass 3: Editorial
+    chapters: List[Chapter] = Field(default_factory=list)
+    cut_suggestions: List[CutSuggestion] = Field(default_factory=list)
+    speakers: List[SpeakerInfo] = Field(default_factory=list)
     audio_quality: Optional[AudioQualityReport] = None
-    technical_qc: Optional[TechnicalQCReport] = None
-
-    # People
-    speakers: List[SpeakerInfo] = field(default_factory=list)
-
-    # Free-form
     editorial_notes: str = ""
 
-    @classmethod
-    def from_gemini_response(cls, raw: Dict[str, Any], video_path: str = "") -> "VideoIntelligenceReport":
-        """Parse raw Gemini JSON response into a structured report."""
-        report = cls(
-            video_path=video_path,
-            provider=raw.get("_provider", "unknown"),
-            model=raw.get("_model", "unknown"),
-            analyzed_at=raw.get("_analyzed_at", ""),
-            editorial_notes=raw.get("editorial_notes", ""),
-        )
+    # Pass 4: Technical QC
+    technical_qc: Optional[TechnicalQCSchema] = None
 
-        # Transcript
-        tx = raw.get("transcript", {})
-        if isinstance(tx, dict):
-            report.transcript_language = tx.get("language", "")
-            for seg in tx.get("segments", []):
-                report.transcript_segments.append(TranscriptSegment(
-                    t0=float(seg.get("t0", seg.get("start", 0))),
-                    t1=float(seg.get("t1", seg.get("end", 0))),
-                    text=seg.get("text", ""),
-                    speaker=seg.get("speaker"),
-                    confidence=float(seg.get("confidence", 0.9)),
-                ))
+    # Pass tracking
+    passes: List[PassResult] = Field(default_factory=list)
 
-        # Scenes
-        for s in raw.get("scenes", []):
-            report.scenes.append(SceneDescription(
-                start=float(s.get("start", 0)),
-                end=float(s.get("end", 0)),
-                description=s.get("description", ""),
-                location=s.get("location", ""),
-                time_of_day=s.get("time_of_day", ""),
-                shot_type=s.get("shot_type", ""),
-                dominant_colors=s.get("dominant_colors", []),
-                mood=s.get("mood", ""),
-            ))
+    def merge_transcript(self, schema: TranscriptSchema) -> None:
+        """Merge Pass 1 results into report."""
+        self.transcript_language = schema.language
+        self.transcript_language_name = schema.language_name
+        self.transcript_segments = schema.segments
 
-        # Key moments
-        for km in raw.get("key_moments", []):
-            report.key_moments.append(KeyMoment(
-                time=float(km.get("time", 0)),
-                type=km.get("type", ""),
-                description=km.get("description", ""),
-                importance=float(km.get("importance", 0.5)),
-            ))
+    def merge_scenes(self, schema: ScenesSchema) -> None:
+        """Merge Pass 2 results into report."""
+        self.scenes = schema.scenes
+        self.key_moments = schema.key_moments
+        self.broll_suggestions = schema.broll_suggestions
+        self.color_mood = schema.color_mood
 
-        # Chapters
-        for ch in raw.get("chapters", []):
-            report.chapters.append(Chapter(
-                start=float(ch.get("start", 0)),
-                end=float(ch.get("end", 0)),
-                title=ch.get("title", ""),
-                summary=ch.get("summary", ""),
-            ))
+    def merge_editorial(self, schema: EditorialSchema) -> None:
+        """Merge Pass 3 results into report."""
+        self.chapters = schema.chapters
+        self.cut_suggestions = schema.cut_suggestions
+        self.speakers = schema.speakers
+        self.audio_quality = schema.audio_quality
+        self.editorial_notes = schema.editorial_notes
 
-        # Cut suggestions
-        for cs in raw.get("cut_suggestions", []):
-            report.cut_suggestions.append(CutSuggestion(
-                start=float(cs.get("start", 0)),
-                end=float(cs.get("end", 0)),
-                reason=cs.get("reason", ""),
-                description=cs.get("description", ""),
-                confidence=float(cs.get("confidence", 0.5)),
-            ))
+    def merge_technical_qc(self, schema: TechnicalQCSchema) -> None:
+        """Merge Pass 4 results into report."""
+        self.technical_qc = schema
 
-        # B-roll suggestions
-        for br in raw.get("broll_suggestions", []):
-            report.broll_suggestions.append(BrollSuggestion(
-                insert_at=float(br.get("insert_at", 0)),
-                duration=float(br.get("duration", 5)),
-                search_query=br.get("search_query", ""),
-                reason=br.get("reason", ""),
-            ))
+    @property
+    def total_cost_usd(self) -> float:
+        return sum(p.cost_usd for p in self.passes)
 
-        # Color/mood
-        cm = raw.get("color_mood", {})
-        if cm:
-            report.color_mood = ColorMoodAnalysis(
-                overall_palette=cm.get("overall_palette", []),
-                overall_mood=cm.get("overall_mood", ""),
-                lut_recommendation=cm.get("lut_recommendation", ""),
-                per_scene_notes=cm.get("per_scene_notes", []),
-            )
+    @property
+    def total_tokens(self) -> int:
+        return sum(p.input_tokens + p.output_tokens for p in self.passes)
 
-        # Audio quality
-        aq = raw.get("audio_quality", {})
-        if aq:
-            report.audio_quality = AudioQualityReport(
-                overall_rating=aq.get("overall_rating", "unknown"),
-                background_noise=aq.get("background_noise", "unknown"),
-                echo=bool(aq.get("echo", False)),
-                wind=bool(aq.get("wind", False)),
-                mic_proximity=aq.get("mic_proximity", "unknown"),
-                recommendations=aq.get("recommendations", []),
-            )
+    @property
+    def all_passes_completed(self) -> bool:
+        return all(p.status == "completed" for p in self.passes)
 
-        # Technical QC
-        tqc = raw.get("technical_qc", {})
-        if tqc:
-            report.technical_qc = TechnicalQCReport(
-                resolution_adequate=bool(tqc.get("resolution_adequate", True)),
-                needs_stabilization=bool(tqc.get("needs_stabilization", False)),
-                has_interlacing=bool(tqc.get("has_interlacing", False)),
-                framerate_notes=tqc.get("framerate_notes", ""),
-                codec_notes=tqc.get("codec_notes", ""),
-            )
+    @property
+    def successful_passes(self) -> List[str]:
+        return [p.pass_name for p in self.passes if p.status == "completed"]
 
-        # Speakers
-        for sp in raw.get("speakers", []):
-            report.speakers.append(SpeakerInfo(
-                id=sp.get("id", "Unknown"),
-                speaking_time_pct=float(sp.get("speaking_time_pct", 0)),
-                description=sp.get("description", ""),
-            ))
+    @property
+    def failed_passes(self) -> List[str]:
+        return [p.pass_name for p in self.passes if p.status == "failed"]
 
-        return report
-
-    def to_dict(self) -> Dict[str, Any]:
-        """Serialize to dictionary for API response / JSON storage."""
-        import dataclasses
-        return dataclasses.asdict(self)
-
-
-def run_video_intelligence(video_path: str) -> VideoIntelligenceReport:
-    """
-    High-level orchestrator: run full Gemini analysis and return structured report.
-
-    Usage:
-        report = run_video_intelligence("/path/to/video.mp4")
-        print(report.chapters)
-        print(report.cut_suggestions)
-        print(report.editorial_notes)
-    """
-    from src.ops.gemini_client import get_gemini_client
-
-    client = get_gemini_client()
-    logger.info("Running full video intelligence analysis on: %s", video_path)
-    start = time.time()
-
-    raw = client.analyze_video(video_path)
-
-    if raw.get("_skipped"):
-        logger.warning("Video intelligence skipped: %s", raw.get("_error", "unknown"))
-        return VideoIntelligenceReport(video_path=video_path)
-
-    report = VideoIntelligenceReport.from_gemini_response(raw, video_path=video_path)
-
-    elapsed = time.time() - start
-    logger.info(
-        "Video intelligence complete: %d scenes, %d segments, %d chapters, %d cuts — %.1fs",
-        len(report.scenes),
-        len(report.transcript_segments),
-        len(report.chapters),
-        len(report.cut_suggestions),
-        elapsed,
-    )
-
-    return report
+    def to_transcript_dict(self) -> Dict[str, Any]:
+        """Convert to legacy AutoResolve transcript format for backward compat."""
+        return {
+            "language": self.transcript_language,
+            "segments": [
+                {
+                    "t0": seg.t0,
+                    "t1": seg.t1,
+                    "text": seg.text,
+                    "confidence": seg.confidence,
+                    "speaker": seg.speaker,
+                }
+                for seg in self.transcript_segments
+            ],
+            "meta": {
+                "provider": self.provider,
+                "model": self.model,
+            },
+        }

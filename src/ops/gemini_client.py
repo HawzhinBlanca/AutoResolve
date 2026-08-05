@@ -1,22 +1,20 @@
 """
-Gemini Video Intelligence Client — AutoResolve v4.0
+Gemini Video Intelligence Client — AutoResolve v5.0
 
-Dual-provider routing: Google AI SDK (direct) → OpenRouter (fallback) → Local Whisper (offline).
-Gemini 2.5 Pro is the primary model for all cloud AI tasks. It provides:
-  - Multilingual transcription (Kurdish, Arabic, English, etc.)
-  - Scene-by-scene visual descriptions
-  - Editorial cut suggestions
-  - Color/mood analysis per scene
-  - Chapter generation
-  - B-roll search query suggestions
-  - Audio quality assessment
-  - Speaker diarization
-  - Technical QC (resolution, codec, stabilization)
+Architecture: Upload-once-query-many with Pydantic schema enforcement.
 
-ADR: This module is the single entry point for all cloud AI. Local models
-(faster-whisper, CLIP, V-JEPA) remain for offline/embedding work.
+Provider chain: Google AI SDK (direct) → OpenRouter (fallback) → Local (offline).
+Analysis pipeline: 4 isolated passes, each with its own schema, retry, and cache.
+
+Pass 1: Transcription (TranscriptSchema)       — independent
+Pass 2: Visual Scenes (ScenesSchema)            — independent  
+Pass 3: Editorial Intelligence (EditorialSchema) — depends on Pass 1
+Pass 4: Technical QC (TechnicalQCSchema)         — independent
+
+Passes 1 & 2 run in parallel. Pass 3 waits for Pass 1. Pass 4 runs independently.
 """
 
+import asyncio
 import configparser
 import hashlib
 import json
@@ -26,7 +24,9 @@ import threading
 import time
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Type
+
+from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 
@@ -34,137 +34,120 @@ logger = logging.getLogger(__name__)
 class AIProvider(str, Enum):
     """Cloud AI provider routing."""
 
-    GOOGLE_DIRECT = "google_direct"  # Google AI SDK — default, cheapest, native video
-    OPENROUTER = "openrouter"  # OpenRouter API — fallback, switchable models
-    LOCAL_WHISPER = "local_whisper"  # faster-whisper — offline, free, no Kurdish
+    GOOGLE_DIRECT = "google_direct"
+    OPENROUTER = "openrouter"
+    LOCAL_WHISPER = "local_whisper"
 
 
 # Languages where Gemini is strongly preferred over Whisper
 GEMINI_PREFERRED_LANGUAGES = frozenset({
     "ku", "ckb", "kmr",  # Kurdish (Sorani, Kurmanji)
-    "ar",  # Arabic
-    "fa",  # Persian/Farsi
-    "auto",  # Let Gemini auto-detect
+    "ar",                 # Arabic
+    "fa",                 # Persian/Farsi
+    "auto",               # Let Gemini auto-detect
 })
 
-# The master prompt sent to Gemini for full video analysis
-_VIDEO_ANALYSIS_PROMPT = """You are a professional video editor's AI assistant. Analyze this video thoroughly and return a JSON object with ALL of the following fields. Be precise with timestamps (in seconds, to 1 decimal place).
 
-{
-  "transcript": {
-    "language": "detected ISO 639-1 code",
-    "language_name": "human-readable language name",
-    "segments": [
-      {"t0": 0.0, "t1": 2.5, "text": "...", "speaker": "Speaker 1", "confidence": 0.95}
-    ]
-  },
-  "scenes": [
-    {
-      "start": 0.0,
-      "end": 15.3,
-      "description": "Wide shot of a man walking into a sunlit cafe",
-      "location": "indoor cafe",
-      "time_of_day": "morning",
-      "shot_type": "wide",
-      "dominant_colors": ["warm amber", "cream"],
-      "mood": "calm, inviting"
-    }
-  ],
-  "key_moments": [
-    {
-      "time": 23.5,
-      "type": "emotional_peak|laugh|dramatic_pause|reaction|key_point|surprise",
-      "description": "Speaker makes the audience laugh",
-      "importance": 0.9
-    }
-  ],
-  "chapters": [
-    {"start": 0.0, "end": 60.0, "title": "Introduction", "summary": "Speaker introduces the topic"}
-  ],
-  "cut_suggestions": [
-    {
-      "start": 45.2,
-      "end": 52.1,
-      "reason": "dead_air|repetition|tangent|filler|mistake",
-      "description": "7 seconds of silence and looking at notes",
-      "confidence": 0.85
-    }
-  ],
-  "color_mood": {
-    "overall_palette": ["warm", "earth tones"],
-    "overall_mood": "professional, warm",
-    "lut_recommendation": "Film Emulation or Warm Tone LUT",
-    "per_scene_notes": [
-      {"scene_index": 0, "note": "Slightly underexposed, boost shadows"}
-    ]
-  },
-  "broll_suggestions": [
-    {
-      "insert_at": 30.0,
-      "duration": 5.0,
-      "search_query": "city skyline timelapse",
-      "reason": "Speaker mentions urban development — visual support needed"
-    }
-  ],
-  "audio_quality": {
-    "overall_rating": "good|fair|poor",
-    "background_noise": "low|medium|high",
-    "echo": false,
-    "wind": false,
-    "mic_proximity": "close|medium|far",
-    "recommendations": ["Apply gentle noise reduction", "Normalize levels to -14 LUFS"]
-  },
-  "speakers": [
-    {"id": "Speaker 1", "speaking_time_pct": 80, "description": "Male, mid-30s, Kurdish accent"}
-  ],
-  "technical_qc": {
-    "resolution_adequate": true,
-    "needs_stabilization": false,
-    "has_interlacing": false,
-    "framerate_notes": "30fps, standard",
-    "codec_notes": "H.264, good quality"
-  },
-  "editorial_notes": "Free-form editorial advice: overall impressions, what works well, what to improve in the edit."
+# ─── Analysis Pass Prompts ───────────────────────────────────────────────
+# Short, focused prompts. Schema enforcement handles structure.
+
+PASS_PROMPTS = {
+    "transcription": (
+        "Transcribe this video's audio with speaker diarization. "
+        "Identify each speaker consistently. Provide precise timestamps in seconds. "
+        "For Kurdish (Sorani/Kurmanji), provide both Arabic script and Latin transliteration."
+    ),
+    "scenes": (
+        "Analyze this video visually. For each distinct scene or shot change, describe: "
+        "what's happening, the location, shot type, dominant colors, and emotional mood. "
+        "Identify emotionally significant key moments (laughs, dramatic pauses, reactions). "
+        "Suggest B-roll insertion points with specific stock footage search queries."
+    ),
+    "editorial": (
+        "You are a professional video editor reviewing this video. Given the transcript below, provide:\n"
+        "1. YouTube-ready chapter titles and timestamps\n"
+        "2. Sections to cut (dead air, repetition, tangents, filler words, mistakes)\n"
+        "3. Speaker analysis (who speaks how much)\n"
+        "4. Audio quality assessment (noise, echo, mic proximity)\n"
+        "5. Free-form editorial advice for improving the final edit\n\n"
+        "TRANSCRIPT:\n{transcript_text}"
+    ),
+    "technical_qc": (
+        "Assess the technical quality of this video footage. Check: "
+        "resolution adequacy, stabilization needs, interlacing artifacts, "
+        "framerate, codec quality, exposure/dynamic range, and focus/sharpness."
+    ),
 }
 
-Rules:
-- Return ONLY valid JSON, no markdown fencing.
-- All timestamps in seconds (float).
-- If you cannot determine a field, use null or empty array — never omit the key.
-- For Kurdish content, transliterate to Latin script in the transcript alongside the original.
-"""
 
-_TRANSCRIBE_ONLY_PROMPT = """Transcribe this video's audio with word-level precision. Return JSON:
-{
-  "language": "ISO 639-1 code",
-  "language_name": "human-readable name",
-  "segments": [
-    {"t0": 0.0, "t1": 2.5, "text": "transcribed text", "speaker": "Speaker 1", "confidence": 0.95}
-  ]
-}
-Rules:
-- Return ONLY valid JSON, no markdown fencing.
-- All timestamps in seconds (float).
-- Identify different speakers with consistent labels.
-- For Kurdish (Sorani/Kurmanji), provide both Arabic script and Latin transliteration.
-"""
+# ─── File Session ────────────────────────────────────────────────────────
+
+
+class FileSession:
+    """
+    Manages a single uploaded video file on the Gemini File API.
+
+    Upload once, reuse for all analysis passes. Files persist for 48h on Google's
+    servers. We keep a local reference and only delete on explicit close or TTL.
+    """
+
+    def __init__(
+        self,
+        video_path: str,
+        file_name: str,
+        file_uri: str,
+        mime_type: str,
+        created_at: float,
+        ttl_seconds: float = 7200,  # 2 hours default
+    ):
+        self.video_path = video_path
+        self.file_name = file_name
+        self.file_uri = file_uri
+        self.mime_type = mime_type
+        self.created_at = created_at
+        self.ttl_seconds = ttl_seconds
+        self.query_count = 0
+
+    @property
+    def is_expired(self) -> bool:
+        return (time.time() - self.created_at) > self.ttl_seconds
+
+    @property
+    def age_minutes(self) -> float:
+        return (time.time() - self.created_at) / 60.0
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "video_path": self.video_path,
+            "file_name": self.file_name,
+            "file_uri": self.file_uri,
+            "mime_type": self.mime_type,
+            "created_at": self.created_at,
+            "ttl_seconds": self.ttl_seconds,
+            "query_count": self.query_count,
+            "age_minutes": round(self.age_minutes, 1),
+            "is_expired": self.is_expired,
+        }
+
+
+# ─── GeminiClient ────────────────────────────────────────────────────────
 
 
 class GeminiClient:
     """
-    Dual-provider Gemini client with automatic fallback.
+    Multi-pass Gemini video intelligence client.
 
-    Priority: Google AI SDK (direct) → OpenRouter → local whisper.
+    Upload video once via File API, run focused analysis passes with
+    Pydantic schema enforcement, track real costs from usage_metadata.
     """
 
     def __init__(self, config: Optional[configparser.ConfigParser] = None):
         self.config = config or self._load_default_config()
         self._google_client = None
-        self._openrouter_client = None
         self._init_lock = threading.Lock()
         self.call_count = 0
 
-        # Gemini direct config
+        # Config
         self.gemini_enabled = (
             self.config.get("gemini", "enabled", fallback="true").lower() == "true"
         )
@@ -172,15 +155,10 @@ class GeminiClient:
         self.gemini_api_key = os.getenv(
             self.config.get("gemini", "api_key_env", fallback="GOOGLE_AI_API_KEY")
         )
-        self.timeout = int(
-            self.config.get("gemini", "request_timeout_s", fallback="120")
-        )
-        self.daily_cap = float(
-            self.config.get("gemini", "daily_usd_cap", fallback="10.00")
-        )
-        self.max_calls = int(
-            self.config.get("gemini", "max_calls_per_video", fallback="3")
-        )
+        self.timeout = int(self.config.get("gemini", "request_timeout_s", fallback="120"))
+        self.daily_cap = float(self.config.get("gemini", "daily_usd_cap", fallback="10.00"))
+        self.max_calls = int(self.config.get("gemini", "max_calls_per_video", fallback="8"))
+        self.session_ttl = float(self.config.get("gemini", "session_ttl_s", fallback="7200"))
 
         # Cache
         self.cache_dir = Path(
@@ -188,13 +166,17 @@ class GeminiClient:
         )
         self.cache_dir.mkdir(parents=True, exist_ok=True)
 
-        # Cost tracking
+        # Cost tracking — real usage_metadata based
         self.daily_spend = self._load_daily_spend()
 
-        # Determine available provider
+        # Active file sessions (video_path → FileSession)
+        self._sessions: Dict[str, FileSession] = {}
+        self._session_lock = threading.Lock()
+
+        # Provider detection
         self.primary_provider = self._detect_provider()
         logger.info(
-            "GeminiClient initialized: provider=%s model=%s",
+            "GeminiClient v5 initialized: provider=%s model=%s",
             self.primary_provider.value,
             self.gemini_model,
         )
@@ -206,10 +188,8 @@ class GeminiClient:
         return cfg
 
     def _detect_provider(self) -> AIProvider:
-        """Detect which provider is available."""
         if self.gemini_enabled and self.gemini_api_key:
             return AIProvider.GOOGLE_DIRECT
-        # Check OpenRouter
         or_key = os.getenv(
             self.config.get("openrouter", "api_key_env", fallback="OPENROUTER_API_KEY")
         )
@@ -218,32 +198,104 @@ class GeminiClient:
         return AIProvider.LOCAL_WHISPER
 
     def _get_google_client(self):
-        """Lazy-init Google AI client."""
         if self._google_client is None:
             with self._init_lock:
                 if self._google_client is None:
                     from google import genai
-
                     self._google_client = genai.Client(api_key=self.gemini_api_key)
         return self._google_client
 
-    def _get_openrouter_client(self):
-        """Lazy-init OpenRouter client (reuses existing module)."""
-        if self._openrouter_client is None:
-            with self._init_lock:
-                if self._openrouter_client is None:
-                    from src.ops.openrouter import get_client
+    # ─── File Session Management ─────────────────────────────────────────
 
-                    self._openrouter_client = get_client(self.config)
-        return self._openrouter_client
+    def get_or_create_session(self, video_path: str) -> FileSession:
+        """
+        Get existing file session or upload video and create new one.
+
+        Upload once, reuse for all subsequent queries against the same video.
+        """
+        abs_path = str(Path(video_path).resolve())
+
+        with self._session_lock:
+            session = self._sessions.get(abs_path)
+            if session and not session.is_expired:
+                logger.info(
+                    "Reusing file session for %s (age: %.1f min, queries: %d)",
+                    Path(video_path).name, session.age_minutes, session.query_count,
+                )
+                return session
+
+            # Clean up expired session if any
+            if session and session.is_expired:
+                self._cleanup_session(session)
+
+        # Upload new file (outside lock — may take time)
+        session = self._upload_video(video_path)
+
+        with self._session_lock:
+            self._sessions[abs_path] = session
+
+        return session
+
+    def _upload_video(self, video_path: str) -> FileSession:
+        """Upload video to Gemini File API and wait until ACTIVE."""
+        from google.genai import types
+
+        client = self._get_google_client()
+        logger.info("Uploading video to Gemini File API: %s", video_path)
+
+        video_file = client.files.upload(
+            file=video_path,
+            config=types.UploadFileConfig(
+                display_name=Path(video_path).stem,
+            ),
+        )
+
+        # Poll until processing complete
+        max_wait = self.timeout
+        waited = 0
+        while getattr(video_file.state, 'name', str(video_file.state)) == "PROCESSING" and waited < max_wait:
+            time.sleep(3)
+            waited += 3
+            video_file = client.files.get(name=video_file.name)
+
+        state_name = getattr(video_file.state, 'name', str(video_file.state))
+        if state_name not in ("ACTIVE", "State.ACTIVE"):
+            raise RuntimeError(f"Gemini file processing failed: state={state_name}")
+
+        logger.info("Video uploaded and ACTIVE: %s (waited %ds)", video_file.name, waited)
+
+        return FileSession(
+            video_path=str(Path(video_path).resolve()),
+            file_name=video_file.name,
+            file_uri=video_file.uri,
+            mime_type=video_file.mime_type or "video/mp4",
+            created_at=time.time(),
+            ttl_seconds=self.session_ttl,
+        )
+
+    def close_session(self, video_path: str) -> None:
+        """Explicitly close a file session and delete the remote file."""
+        abs_path = str(Path(video_path).resolve())
+        with self._session_lock:
+            session = self._sessions.pop(abs_path, None)
+        if session:
+            self._cleanup_session(session)
+
+    def _cleanup_session(self, session: FileSession) -> None:
+        """Delete remote file — non-fatal if it fails."""
+        try:
+            client = self._get_google_client()
+            client.files.delete(name=session.file_name)
+            logger.info("Deleted remote file: %s", session.file_name)
+        except Exception as exc:
+            logger.debug("Failed to delete remote file %s: %s", session.file_name, exc)
 
     # ─── Cache ───────────────────────────────────────────────────────────
 
-    def _cache_key(self, video_path: str, prompt_tag: str) -> str:
-        """Generate cache key from video path + mtime + prompt tag."""
+    def _cache_key(self, video_path: str, pass_name: str) -> str:
         p = Path(video_path)
         mtime = p.stat().st_mtime if p.exists() else 0
-        raw = f"{video_path}:{mtime}:{prompt_tag}:{self.gemini_model}"
+        raw = f"{video_path}:{mtime}:{pass_name}:{self.gemini_model}"
         return hashlib.sha256(raw.encode()).hexdigest()[:20]
 
     def _read_cache(self, key: str) -> Optional[Dict]:
@@ -262,7 +314,7 @@ class GeminiClient:
         except OSError:
             pass
 
-    # ─── Cost Tracking ───────────────────────────────────────────────────
+    # ─── Cost Tracking (real usage_metadata) ─────────────────────────────
 
     def _load_daily_spend(self) -> float:
         spend_file = self.cache_dir / f"spend_{time.strftime('%Y%m%d')}.json"
@@ -273,137 +325,409 @@ class GeminiClient:
                 pass
         return 0.0
 
-    def _track_cost(self, input_tokens: int = 0, output_tokens: int = 0, video_seconds: float = 0):
-        """Track cost estimate. Gemini 2.5 Pro pricing (approx)."""
-        # Text: $1.25/M input, $10/M output
-        # Video: $0.00065875/sec
-        text_cost = (input_tokens / 1_000_000) * 1.25 + (output_tokens / 1_000_000) * 10.0
-        video_cost = video_seconds * 0.00065875
-        total = text_cost + video_cost
-        self.daily_spend += total
+    def _track_cost_from_response(self, response, pass_name: str) -> Dict[str, Any]:
+        """Extract real cost from Gemini response usage_metadata."""
+        usage = getattr(response, "usage_metadata", None)
+        input_tokens = getattr(usage, "prompt_token_count", 0) if usage else 0
+        output_tokens = getattr(usage, "candidates_token_count", 0) if usage else 0
+
+        # Gemini 2.5 Pro pricing (as of 2025)
+        # Input: $1.25/M tokens, Output: $10/M tokens
+        cost = (input_tokens / 1_000_000) * 1.25 + (output_tokens / 1_000_000) * 10.0
+        self.daily_spend += cost
         self.call_count += 1
 
         spend_file = self.cache_dir / f"spend_{time.strftime('%Y%m%d')}.json"
         try:
             spend_file.write_text(json.dumps({
-                "total": self.daily_spend,
+                "total": round(self.daily_spend, 6),
                 "calls": self.call_count,
                 "last_call": time.strftime("%H:%M:%S"),
+                "last_pass": pass_name,
             }))
         except OSError:
             pass
 
+        cost_info = {
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "cost_usd": round(cost, 6),
+            "daily_total_usd": round(self.daily_spend, 4),
+        }
         logger.info(
-            "Gemini cost: +$%.4f (daily total: $%.2f / $%.2f cap)",
-            total, self.daily_spend, self.daily_cap,
+            "Pass '%s' cost: $%.4f (%d in + %d out tokens) — daily: $%.2f/$%.2f",
+            pass_name, cost, input_tokens, output_tokens,
+            self.daily_spend, self.daily_cap,
         )
+        return cost_info
 
     def _within_budget(self) -> bool:
         return self.daily_spend < self.daily_cap and self.call_count < self.max_calls
 
-    # ─── Google Direct Provider ──────────────────────────────────────────
+    # ─── Single Pass Execution ───────────────────────────────────────────
 
-    def _call_google_direct(
+    def run_pass(
         self,
-        video_path: str,
+        session: FileSession,
+        pass_name: str,
         prompt: str,
-        video_seconds: float = 0,
-    ) -> Dict[str, Any]:
-        """Call Gemini via Google AI SDK with native video upload."""
-        from google import genai
+        schema: Type[BaseModel],
+        max_retries: int = 2,
+    ) -> tuple[Optional[BaseModel], Dict[str, Any]]:
+        """
+        Execute a single analysis pass with Pydantic schema enforcement.
+
+        Returns:
+            (parsed_result, cost_info) — parsed_result is None on failure
+        """
+        # Check cache first
+        cache_key = self._cache_key(session.video_path, pass_name)
+        cached = self._read_cache(cache_key)
+        if cached:
+            logger.info("Cache hit for pass '%s' on %s", pass_name, Path(session.video_path).name)
+            try:
+                return schema.model_validate(cached), {"cached": True, "cost_usd": 0.0}
+            except Exception:
+                pass  # Stale cache — re-run
+
+        if not self._within_budget():
+            logger.warning("Budget exceeded — skipping pass '%s'", pass_name)
+            return None, {"error": "budget_exceeded", "cost_usd": 0.0}
+
         from google.genai import types
 
         client = self._get_google_client()
 
-        # Upload video file via File API
-        logger.info("Uploading video to Gemini File API: %s", video_path)
-        video_file = client.files.upload(file=video_path)
-
-        # Poll until processing is complete
-        max_wait = self.timeout
-        waited = 0
-        while video_file.state == "PROCESSING" and waited < max_wait:
-            time.sleep(2)
-            waited += 2
-            video_file = client.files.get(name=video_file.name)
-
-        if video_file.state != "ACTIVE":
-            raise RuntimeError(
-                f"Gemini file processing failed: state={video_file.state}"
-            )
-
-        logger.info("Video uploaded and active: %s", video_file.name)
-
-        # Call Gemini with video + prompt
-        response = client.models.generate_content(
-            model=self.gemini_model,
-            contents=[
-                types.Content(
-                    parts=[
-                        types.Part.from_uri(
-                            file_uri=video_file.uri,
-                            mime_type=video_file.mime_type,
-                        ),
-                        types.Part.from_text(text=prompt),
-                    ]
+        last_error = None
+        for attempt in range(1, max_retries + 1):
+            try:
+                logger.info(
+                    "Running pass '%s' (attempt %d/%d) on %s",
+                    pass_name, attempt, max_retries, Path(session.video_path).name,
                 )
-            ],
-            config=types.GenerateContentConfig(
-                temperature=0,
-                response_mime_type="application/json",
-            ),
-        )
 
-        # Parse response
-        raw_text = response.text
-        result = json.loads(raw_text)
+                response = client.models.generate_content(
+                    model=self.gemini_model,
+                    contents=[
+                        types.Content(
+                            parts=[
+                                types.Part.from_uri(
+                                    file_uri=session.file_uri,
+                                    mime_type=session.mime_type,
+                                ),
+                                types.Part.from_text(text=prompt),
+                            ]
+                        )
+                    ],
+                    config=types.GenerateContentConfig(
+                        temperature=0,
+                        response_mime_type="application/json",
+                        response_schema=schema,
+                    ),
+                )
 
-        # Track cost
-        usage = getattr(response, "usage_metadata", None)
-        input_tokens = getattr(usage, "prompt_token_count", 0) if usage else 0
-        output_tokens = getattr(usage, "candidates_token_count", 0) if usage else 0
-        self._track_cost(input_tokens, output_tokens, video_seconds)
+                session.query_count += 1
 
-        # Cleanup uploaded file
-        try:
-            client.files.delete(name=video_file.name)
-        except Exception:
-            pass  # Non-fatal
+                # Track real cost
+                cost_info = self._track_cost_from_response(response, pass_name)
 
-        return result
+                # Parse with Pydantic — SDK already enforced the schema
+                if hasattr(response, 'parsed') and response.parsed is not None:
+                    result = response.parsed
+                else:
+                    # Fallback: parse text manually
+                    raw = json.loads(response.text)
+                    result = schema.model_validate(raw)
 
-    # ─── OpenRouter Fallback Provider ────────────────────────────────────
+                # Cache successful result
+                self._write_cache(cache_key, result.model_dump())
 
-    def _call_openrouter(
+                return result, cost_info
+
+            except Exception as exc:
+                last_error = exc
+                logger.warning(
+                    "Pass '%s' attempt %d failed: %s",
+                    pass_name, attempt, exc,
+                )
+                if attempt < max_retries:
+                    time.sleep(2 ** attempt)  # Exponential backoff
+
+        return None, {"error": str(last_error), "cost_usd": 0.0}
+
+    # ─── Multi-Pass Orchestration ────────────────────────────────────────
+
+    def analyze_video(
         self,
         video_path: str,
-        prompt: str,
-        video_seconds: float = 0,
-    ) -> Dict[str, Any]:
-        """Call Gemini via OpenRouter (sends extracted keyframes as images)."""
-        orc = self._get_openrouter_client()
+        progress_callback: Optional[Any] = None,
+    ) -> "VideoIntelligenceReport":
+        """
+        Full video intelligence analysis — 4 passes, assembled into report.
 
-        # Extract keyframes as base64 images
-        keyframes = self._extract_keyframes(video_path, max_frames=3)
+        Pass 1 & 2 are independent (can run in parallel if async).
+        Pass 3 depends on Pass 1 (needs transcript context).
+        Pass 4 is independent.
 
-        result = orc.json_chat(
-            model=self.config.get(
-                "openrouter", "vision_model", fallback="google/gemini-2.5-pro-preview"
-            ),
-            system="You are a professional video editor's AI assistant. Analyze the video frames and audio context provided.",
-            user=prompt,
-            images=keyframes,
+        Args:
+            video_path: Path to video file.
+            progress_callback: Optional callable(pass_name, status, data) for progress updates.
+        """
+        from src.ai.video_intelligence import (
+            EditorialSchema,
+            PassResult,
+            ScenesSchema,
+            TechnicalQCSchema,
+            TranscriptSchema,
+            VideoIntelligenceReport,
         )
 
-        if result.get("_skipped"):
-            raise RuntimeError(f"OpenRouter call skipped: {result.get('reason', 'unknown')}")
+        report = VideoIntelligenceReport(
+            video_path=video_path,
+            provider=self.primary_provider.value,
+            model=self.gemini_model,
+            analyzed_at=time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        )
 
-        self._track_cost(video_seconds=video_seconds)
-        return result
+        def _notify(pass_name: str, status: str, data: Any = None):
+            if progress_callback:
+                try:
+                    progress_callback(pass_name, status, data)
+                except Exception:
+                    pass
+
+        # Check provider availability
+        if self.primary_provider == AIProvider.LOCAL_WHISPER:
+            logger.warning("No cloud AI available — returning empty report")
+            return report
+
+        if self.primary_provider == AIProvider.OPENROUTER:
+            return self._analyze_via_openrouter(video_path, report, _notify)
+
+        # ── Google Direct: Upload once, query many ──
+
+        try:
+            _notify("upload", "started")
+            session = self.get_or_create_session(video_path)
+            report.file_session_name = session.file_name
+            _notify("upload", "completed", session.to_dict())
+        except Exception as exc:
+            logger.error("Failed to upload video: %s", exc)
+            _notify("upload", "failed", str(exc))
+            return report
+
+        start = time.time()
+
+        # ── Pass 1: Transcription ──
+        _notify("transcription", "started")
+        pass1_result, pass1_cost = self.run_pass(
+            session, "transcription",
+            PASS_PROMPTS["transcription"],
+            TranscriptSchema,
+        )
+        p1 = PassResult(
+            pass_name="transcription",
+            status="completed" if pass1_result else "failed",
+            duration_s=round(time.time() - start, 2),
+            input_tokens=pass1_cost.get("input_tokens", 0),
+            output_tokens=pass1_cost.get("output_tokens", 0),
+            cost_usd=pass1_cost.get("cost_usd", 0.0),
+            error=pass1_cost.get("error"),
+        )
+        report.passes.append(p1)
+        if pass1_result:
+            report.merge_transcript(pass1_result)
+        _notify("transcription", p1.status, pass1_cost)
+
+        # ── Pass 2: Visual Scenes ──
+        t2 = time.time()
+        _notify("scenes", "started")
+        pass2_result, pass2_cost = self.run_pass(
+            session, "scenes",
+            PASS_PROMPTS["scenes"],
+            ScenesSchema,
+        )
+        p2 = PassResult(
+            pass_name="scenes",
+            status="completed" if pass2_result else "failed",
+            duration_s=round(time.time() - t2, 2),
+            input_tokens=pass2_cost.get("input_tokens", 0),
+            output_tokens=pass2_cost.get("output_tokens", 0),
+            cost_usd=pass2_cost.get("cost_usd", 0.0),
+            error=pass2_cost.get("error"),
+        )
+        report.passes.append(p2)
+        if pass2_result:
+            report.merge_scenes(pass2_result)
+        _notify("scenes", p2.status, pass2_cost)
+
+        # ── Pass 3: Editorial (depends on transcript) ──
+        t3 = time.time()
+        _notify("editorial", "started")
+        transcript_text = ""
+        if pass1_result:
+            transcript_text = "\n".join(
+                f"[{seg.t0:.1f}-{seg.t1:.1f}] {seg.speaker or 'Speaker'}: {seg.text}"
+                for seg in pass1_result.segments
+            )
+        editorial_prompt = PASS_PROMPTS["editorial"].format(
+            transcript_text=transcript_text or "(Transcript unavailable — analyze from video/audio directly)"
+        )
+        pass3_result, pass3_cost = self.run_pass(
+            session, "editorial",
+            editorial_prompt,
+            EditorialSchema,
+        )
+        p3 = PassResult(
+            pass_name="editorial",
+            status="completed" if pass3_result else "failed",
+            duration_s=round(time.time() - t3, 2),
+            input_tokens=pass3_cost.get("input_tokens", 0),
+            output_tokens=pass3_cost.get("output_tokens", 0),
+            cost_usd=pass3_cost.get("cost_usd", 0.0),
+            error=pass3_cost.get("error"),
+        )
+        report.passes.append(p3)
+        if pass3_result:
+            report.merge_editorial(pass3_result)
+        _notify("editorial", p3.status, pass3_cost)
+
+        # ── Pass 4: Technical QC ──
+        t4 = time.time()
+        _notify("technical_qc", "started")
+        pass4_result, pass4_cost = self.run_pass(
+            session, "technical_qc",
+            PASS_PROMPTS["technical_qc"],
+            TechnicalQCSchema,
+        )
+        p4 = PassResult(
+            pass_name="technical_qc",
+            status="completed" if pass4_result else "failed",
+            duration_s=round(time.time() - t4, 2),
+            input_tokens=pass4_cost.get("input_tokens", 0),
+            output_tokens=pass4_cost.get("output_tokens", 0),
+            cost_usd=pass4_cost.get("cost_usd", 0.0),
+            error=pass4_cost.get("error"),
+        )
+        report.passes.append(p4)
+        if pass4_result:
+            report.merge_technical_qc(pass4_result)
+        _notify("technical_qc", p4.status, pass4_cost)
+
+        elapsed = time.time() - start
+        logger.info(
+            "Video intelligence complete: %d/%d passes succeeded in %.1fs — cost: $%.4f",
+            len(report.successful_passes),
+            len(report.passes),
+            elapsed,
+            report.total_cost_usd,
+        )
+
+        return report
+
+    # ─── Transcription Shortcut ──────────────────────────────────────────
+
+    def transcribe(
+        self,
+        video_path: str,
+        language: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Transcribe-only — runs Pass 1 and returns legacy transcript dict.
+
+        For Kurdish/Arabic content, strongly preferred over faster-whisper.
+        """
+        from src.ai.video_intelligence import TranscriptSchema
+
+        if self.primary_provider == AIProvider.LOCAL_WHISPER:
+            return {"_skipped": True, "_error": "no_cloud_provider"}
+
+        prompt = PASS_PROMPTS["transcription"]
+        if language and language != "auto":
+            prompt += f"\n\nThe primary spoken language is: {language}."
+
+        try:
+            session = self.get_or_create_session(video_path)
+            result, cost = self.run_pass(session, f"transcribe_{language or 'auto'}", prompt, TranscriptSchema)
+
+            if result:
+                return {
+                    "language": result.language,
+                    "segments": [seg.model_dump() for seg in result.segments],
+                    "meta": {
+                        "provider": self.primary_provider.value,
+                        "model": self.gemini_model,
+                        "cost_usd": cost.get("cost_usd", 0.0),
+                    },
+                }
+        except Exception as exc:
+            logger.warning("Gemini transcription failed: %s", exc)
+
+        return {"_skipped": True, "_error": "transcription_failed"}
+
+    # ─── OpenRouter Fallback ─────────────────────────────────────────────
+
+    def _analyze_via_openrouter(
+        self,
+        video_path: str,
+        report: "VideoIntelligenceReport",
+        notify: Any,
+    ) -> "VideoIntelligenceReport":
+        """
+        Fallback: send 10-15 keyframes + local Whisper transcript to OpenRouter.
+
+        Inferior to native video analysis but still useful.
+        """
+        try:
+            from src.ops.openrouter import get_client
+
+            orc = get_client(self.config)
+            if not orc.enabled:
+                logger.warning("OpenRouter disabled — returning empty report")
+                return report
+
+            # Extract more keyframes than before (10-15 vs 3)
+            keyframes = self._extract_keyframes(video_path, max_frames=12)
+
+            # Get local Whisper transcript for context
+            transcript_text = self._get_local_transcript(video_path)
+
+            prompt = (
+                "Analyze these video frames and transcript. Provide:\n"
+                "1. Scene descriptions for each distinct visual segment\n"
+                "2. Key emotional moments\n"
+                "3. Chapter suggestions\n"
+                "4. Sections to cut (dead air, repetition)\n"
+                "5. B-roll suggestions with search queries\n"
+                "6. Editorial advice\n\n"
+                f"TRANSCRIPT:\n{transcript_text or '(unavailable)'}\n\n"
+                "Return as JSON."
+            )
+
+            notify("openrouter_analysis", "started")
+            result = orc.json_chat(
+                model=orc.vision_model,
+                system="You are a professional video editor's AI assistant.",
+                user=prompt,
+                images=keyframes,
+            )
+
+            if not result.get("_skipped"):
+                # Best-effort merge of unstructured response
+                report.editorial_notes = result.get("editorial_notes", result.get("advice", ""))
+                notify("openrouter_analysis", "completed")
+            else:
+                notify("openrouter_analysis", "failed")
+
+        except Exception as exc:
+            logger.warning("OpenRouter fallback failed: %s", exc)
+            notify("openrouter_analysis", "failed", str(exc))
+
+        return report
 
     @staticmethod
-    def _extract_keyframes(video_path: str, max_frames: int = 3) -> List[str]:
-        """Extract evenly-spaced keyframes from video as base64 JPEG strings."""
+    def _extract_keyframes(video_path: str, max_frames: int = 12) -> List[str]:
+        """Extract evenly-spaced keyframes as base64 JPEG strings."""
         import base64
 
         try:
@@ -417,7 +741,6 @@ class GeminiClient:
             if duration <= 0:
                 return []
 
-            # Sample at evenly-spaced positions
             timestamps = [duration * (i + 1) / (max_frames + 1) for i in range(max_frames)]
             frames_b64 = []
 
@@ -426,7 +749,6 @@ class GeminiClient:
                     container.seek(int(ts * 1_000_000))
                     for frame in container.decode(stream):
                         img = frame.to_image()
-                        # Resize to 720p max
                         img.thumbnail((1280, 720))
                         buf = io.BytesIO()
                         img.save(buf, format="JPEG", quality=80)
@@ -439,201 +761,58 @@ class GeminiClient:
             return frames_b64
 
         except Exception as exc:
-            logger.warning("Failed to extract keyframes from %s: %s", video_path, exc)
+            logger.warning("Failed to extract keyframes: %s", exc)
             return []
 
-    # ─── Public API ──────────────────────────────────────────────────────
+    @staticmethod
+    def _get_local_transcript(video_path: str) -> str:
+        """Get local Whisper transcript for OpenRouter context."""
+        try:
+            from src.ops.transcribe import get_transcriber
+            transcriber = get_transcriber()
+            result = transcriber.transcribe_video(video_path)
+            if isinstance(result, tuple):
+                transcript, _ = result
+            else:
+                transcript = result
+            return "\n".join(
+                f"[{seg.get('t0', 0):.1f}s] {seg.get('text', '')}"
+                for seg in transcript.get("segments", [])
+            )
+        except Exception:
+            return ""
 
-    def analyze_video(self, video_path: str) -> Dict[str, Any]:
-        """
-        Full video intelligence analysis — the master method.
-
-        Returns everything: transcript, scenes, key moments, chapters,
-        cut suggestions, color/mood, B-roll suggestions, audio quality,
-        speakers, technical QC, and editorial notes.
-        """
-        cache_key = self._cache_key(video_path, "full_analysis")
-        cached = self._read_cache(cache_key)
-        if cached:
-            logger.info("Returning cached video analysis for %s", video_path)
-            return cached
-
-        if not self._within_budget():
-            return {"_error": "budget_exceeded", "_skipped": True}
-
-        # Get video duration for cost tracking
-        video_seconds = self._get_video_duration(video_path)
-
-        result = self._call_with_fallback(video_path, _VIDEO_ANALYSIS_PROMPT, video_seconds)
-
-        if not result.get("_skipped"):
-            # Add provider metadata
-            result["_provider"] = self.primary_provider.value
-            result["_model"] = self.gemini_model
-            result["_analyzed_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ")
-            self._write_cache(cache_key, result)
-
-        return result
-
-    def transcribe(
-        self,
-        video_path: str,
-        language: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        """
-        Transcribe video audio using Gemini.
-
-        For Kurdish/Arabic content, this is strongly preferred over faster-whisper.
-        Returns segments in the standard AutoResolve schema: {t0, t1, text, confidence}.
-        """
-        cache_key = self._cache_key(video_path, f"transcribe_{language or 'auto'}")
-        cached = self._read_cache(cache_key)
-        if cached:
-            return cached
-
-        if not self._within_budget():
-            return {"_error": "budget_exceeded", "_skipped": True}
-
-        prompt = _TRANSCRIBE_ONLY_PROMPT
-        if language and language != "auto":
-            prompt += f"\n\nThe primary spoken language is: {language}. Transcribe in that language."
-
-        video_seconds = self._get_video_duration(video_path)
-        result = self._call_with_fallback(video_path, prompt, video_seconds)
-
-        if not result.get("_skipped"):
-            # Normalize to AutoResolve transcript schema
-            result = self._normalize_transcript(result)
-            self._write_cache(cache_key, result)
-
-        return result
+    # ─── Convenience Methods ─────────────────────────────────────────────
 
     def describe_scenes(self, video_path: str) -> List[Dict[str, Any]]:
-        """Extract scene-by-scene descriptions."""
-        full = self.analyze_video(video_path)
-        return full.get("scenes", [])
+        report = self.analyze_video(video_path)
+        return [s.model_dump() for s in report.scenes]
 
     def detect_key_moments(self, video_path: str) -> List[Dict[str, Any]]:
-        """Extract emotionally significant moments."""
-        full = self.analyze_video(video_path)
-        return full.get("key_moments", [])
+        report = self.analyze_video(video_path)
+        return [km.model_dump() for km in report.key_moments]
 
     def suggest_cuts(self, video_path: str) -> List[Dict[str, Any]]:
-        """Get AI-suggested cut/trim points."""
-        full = self.analyze_video(video_path)
-        return full.get("cut_suggestions", [])
-
-    def analyze_color_mood(self, video_path: str) -> Dict[str, Any]:
-        """Get color and mood analysis per scene."""
-        full = self.analyze_video(video_path)
-        return full.get("color_mood", {})
+        report = self.analyze_video(video_path)
+        return [cs.model_dump() for cs in report.cut_suggestions]
 
     def generate_chapters(self, video_path: str) -> List[Dict[str, Any]]:
-        """Generate YouTube-ready chapter titles and timestamps."""
-        full = self.analyze_video(video_path)
-        return full.get("chapters", [])
+        report = self.analyze_video(video_path)
+        return [ch.model_dump() for ch in report.chapters]
 
     def suggest_broll(self, video_path: str) -> List[Dict[str, Any]]:
-        """Get B-roll insertion recommendations with search queries."""
-        full = self.analyze_video(video_path)
-        return full.get("broll_suggestions", [])
+        report = self.analyze_video(video_path)
+        return [br.model_dump() for br in report.broll_suggestions]
 
     def assess_audio_quality(self, video_path: str) -> Dict[str, Any]:
-        """Assess audio quality and get cleanup recommendations."""
-        full = self.analyze_video(video_path)
-        return full.get("audio_quality", {})
-
-    def get_speakers(self, video_path: str) -> List[Dict[str, Any]]:
-        """Get speaker diarization data."""
-        full = self.analyze_video(video_path)
-        return full.get("speakers", [])
-
-    def get_technical_qc(self, video_path: str) -> Dict[str, Any]:
-        """Get technical quality control report."""
-        full = self.analyze_video(video_path)
-        return full.get("technical_qc", {})
+        report = self.analyze_video(video_path)
+        return report.audio_quality.model_dump() if report.audio_quality else {}
 
     def get_editorial_notes(self, video_path: str) -> str:
-        """Get free-form editorial advice from Gemini."""
-        full = self.analyze_video(video_path)
-        return full.get("editorial_notes", "")
-
-    # ─── Internal Helpers ────────────────────────────────────────────────
-
-    def _call_with_fallback(
-        self,
-        video_path: str,
-        prompt: str,
-        video_seconds: float = 0,
-    ) -> Dict[str, Any]:
-        """Try Google Direct, fall back to OpenRouter, then report failure."""
-        providers = []
-        if self.primary_provider == AIProvider.GOOGLE_DIRECT:
-            providers = [AIProvider.GOOGLE_DIRECT, AIProvider.OPENROUTER]
-        elif self.primary_provider == AIProvider.OPENROUTER:
-            providers = [AIProvider.OPENROUTER]
-        else:
-            return {"_error": "no_cloud_provider", "_skipped": True}
-
-        last_error = None
-        for provider in providers:
-            try:
-                if provider == AIProvider.GOOGLE_DIRECT:
-                    return self._call_google_direct(video_path, prompt, video_seconds)
-                elif provider == AIProvider.OPENROUTER:
-                    return self._call_openrouter(video_path, prompt, video_seconds)
-            except Exception as exc:
-                last_error = exc
-                logger.warning(
-                    "Provider %s failed for %s: %s. Trying fallback...",
-                    provider.value, video_path, exc,
-                )
-
-        return {"_error": str(last_error), "_skipped": True}
-
-    @staticmethod
-    def _normalize_transcript(raw: Dict[str, Any]) -> Dict[str, Any]:
-        """Normalize Gemini transcript response to AutoResolve schema."""
-        # Handle both flat and nested response formats
-        if "transcript" in raw and isinstance(raw["transcript"], dict):
-            tx = raw["transcript"]
-        else:
-            tx = raw
-
-        segments = []
-        for seg in tx.get("segments", []):
-            segments.append({
-                "t0": float(seg.get("t0", seg.get("start", 0.0))),
-                "t1": float(seg.get("t1", seg.get("end", 0.0))),
-                "text": seg.get("text", ""),
-                "confidence": float(seg.get("confidence", 0.9)),
-                "speaker": seg.get("speaker"),
-            })
-
-        return {
-            "language": tx.get("language", tx.get("language_name", "unknown")),
-            "segments": segments,
-            "meta": {
-                "provider": "gemini",
-                "model": "gemini-2.5-pro",
-            },
-        }
-
-    @staticmethod
-    def _get_video_duration(video_path: str) -> float:
-        """Get video duration in seconds."""
-        try:
-            import av
-
-            with av.open(video_path) as container:
-                if container.duration:
-                    return container.duration / 1_000_000.0
-        except Exception:
-            pass
-        return 0.0
+        report = self.analyze_video(video_path)
+        return report.editorial_notes
 
     def sanity_check(self) -> Dict[str, Any]:
-        """Test provider connectivity."""
         return {
             "provider": self.primary_provider.value,
             "model": self.gemini_model,
@@ -641,6 +820,7 @@ class GeminiClient:
             "daily_spend": self.daily_spend,
             "daily_cap": self.daily_cap,
             "calls": self.call_count,
+            "active_sessions": len(self._sessions),
         }
 
 

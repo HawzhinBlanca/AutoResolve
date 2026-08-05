@@ -113,8 +113,8 @@ def _augment_with_gemini(
     """
     Enrich creative director results with Gemini video intelligence.
 
-    Uses Gemini 2.5 Pro for scene understanding, narrative beats, and editorial
-    suggestions. Falls back to OpenRouter if direct Gemini is unavailable.
+    Uses multi-pass analysis (transcription, scenes, editorial, technical QC).
+    Each pass succeeds or fails independently — partial results are still useful.
     """
     try:
         from src.ops.gemini_client import get_gemini_client
@@ -123,59 +123,42 @@ def _augment_with_gemini(
         check = client.sanity_check()
 
         if check.get("provider") == "local_whisper":
-            # No cloud AI available — fall back to legacy OpenRouter path
             _augment_with_openrouter_legacy(results, modules, duration_s, config)
             return
 
-        # Run full analysis if we have a valid video path
-        if video_path and Path(video_path).exists():
-            from src.ai.video_intelligence import VideoIntelligenceReport
+        if not video_path or not Path(video_path).exists():
+            _augment_with_openrouter_legacy(results, modules, duration_s, config)
+            return
 
-            raw = client.analyze_video(video_path)
-            if not raw.get("_skipped"):
-                report = VideoIntelligenceReport.from_gemini_response(raw, video_path)
+        # Run full multi-pass analysis — returns typed Pydantic report
+        report = client.analyze_video(video_path)
 
-                # Enrich narrative beats
-                if report.key_moments:
-                    results["gemini_key_moments"] = [
-                        {"time": km.time, "type": km.type, "description": km.description,
-                         "importance": km.importance}
-                        for km in report.key_moments
-                    ]
+        # Merge results into creative director output
+        if report.key_moments:
+            results["gemini_key_moments"] = [km.model_dump() for km in report.key_moments]
 
-                # Enrich with chapters
-                if report.chapters:
-                    results["gemini_chapters"] = [
-                        {"start": ch.start, "end": ch.end, "title": ch.title,
-                         "summary": ch.summary}
-                        for ch in report.chapters
-                    ]
+        if report.chapters:
+            results["gemini_chapters"] = [ch.model_dump() for ch in report.chapters]
 
-                # Scene descriptions
-                if report.scenes:
-                    results["gemini_scenes"] = [
-                        {"start": s.start, "end": s.end, "description": s.description,
-                         "shot_type": s.shot_type, "mood": s.mood}
-                        for s in report.scenes
-                    ]
+        if report.scenes:
+            results["gemini_scenes"] = [s.model_dump() for s in report.scenes]
 
-                # Cut suggestions
-                if report.cut_suggestions:
-                    results["gemini_cut_suggestions"] = [
-                        {"start": cs.start, "end": cs.end, "reason": cs.reason,
-                         "description": cs.description}
-                        for cs in report.cut_suggestions
-                    ]
+        if report.cut_suggestions:
+            results["gemini_cut_suggestions"] = [cs.model_dump() for cs in report.cut_suggestions]
 
-                # Editorial notes
-                if report.editorial_notes:
-                    results["gemini_editorial_notes"] = report.editorial_notes
+        if report.editorial_notes:
+            results["gemini_editorial_notes"] = report.editorial_notes
 
-                results["gemini_enhanced"] = True
-                return
+        if report.broll_suggestions:
+            results["gemini_broll_suggestions"] = [br.model_dump() for br in report.broll_suggestions]
 
-        # Fallback: send summary data to Gemini for text-only analysis
-        _augment_with_openrouter_legacy(results, modules, duration_s, config)
+        # Pass tracking metadata
+        results["gemini_enhanced"] = bool(report.successful_passes)
+        results["gemini_passes"] = {
+            "completed": report.successful_passes,
+            "failed": report.failed_passes,
+            "cost_usd": report.total_cost_usd,
+        }
 
     except Exception as exc:
         logger.warning("Gemini augmentation failed: %s — trying OpenRouter fallback", exc)

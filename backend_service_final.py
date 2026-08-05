@@ -2402,11 +2402,11 @@ async def analyze_video_intelligence(
     _: None = Depends(_require_authorized),
 ):
     """
-    Full Gemini 2.5 Pro video intelligence analysis.
+    Full Gemini 2.5 Pro video intelligence — 4-pass analysis.
 
-    Analyzes the video and returns: transcript, scene descriptions, key moments,
-    chapter suggestions, cut recommendations, color/mood analysis, B-roll suggestions,
-    audio quality assessment, speaker diarization, and editorial notes.
+    Runs 4 independent analysis passes (transcription, scenes, editorial, technical QC),
+    each with Pydantic schema enforcement and isolated error handling. Broadcasts
+    pass-by-pass progress via WebSocket.
     """
     try:
         _pytector_scan(request.model_dump())
@@ -2414,38 +2414,58 @@ async def analyze_video_intelligence(
 
         validated_path = validate_input_path(request.video_path)
 
-        from src.ai.video_intelligence import run_video_intelligence
+        from src.ops.gemini_client import get_gemini_client
 
-        report = run_video_intelligence(str(validated_path))
+        client = get_gemini_client()
+
+        # Progress callback broadcasts to WebSocket clients
+        def progress_callback(pass_name: str, status: str, data: Any = None):
+            try:
+                import asyncio
+                loop = asyncio.get_event_loop()
+                if loop.is_running():
+                    loop.create_task(broadcast_update({
+                        "type": "video_analysis_progress",
+                        "pass": pass_name,
+                        "status": status,
+                        "data": data if isinstance(data, (dict, str, type(None))) else str(data),
+                    }))
+            except Exception:
+                pass  # Non-fatal — progress is best-effort
+
+        report = client.analyze_video(
+            str(validated_path),
+            progress_callback=progress_callback,
+        )
 
         return {
             "status": "success",
             "provider": report.provider,
             "model": report.model,
             "analyzed_at": report.analyzed_at,
+            "passes": {
+                "total": len(report.passes),
+                "completed": len(report.successful_passes),
+                "failed": len(report.failed_passes),
+                "details": [p.model_dump() for p in report.passes],
+            },
+            "cost": {
+                "total_usd": report.total_cost_usd,
+                "total_tokens": report.total_tokens,
+            },
             "transcript": {
                 "language": report.transcript_language,
                 "segment_count": len(report.transcript_segments),
             },
             "scenes": len(report.scenes),
             "key_moments": len(report.key_moments),
-            "chapters": [
-                {"start": ch.start, "end": ch.end, "title": ch.title, "summary": ch.summary}
-                for ch in report.chapters
-            ],
-            "cut_suggestions": [
-                {"start": cs.start, "end": cs.end, "reason": cs.reason,
-                 "description": cs.description}
-                for cs in report.cut_suggestions
-            ],
-            "broll_suggestions": [
-                {"insert_at": br.insert_at, "search_query": br.search_query, "reason": br.reason}
-                for br in report.broll_suggestions
-            ],
-            "audio_quality": report.audio_quality.overall_rating if report.audio_quality else None,
-            "speakers": len(report.speakers),
+            "chapters": [ch.model_dump() for ch in report.chapters],
+            "cut_suggestions": [cs.model_dump() for cs in report.cut_suggestions],
+            "broll_suggestions": [br.model_dump() for br in report.broll_suggestions],
+            "audio_quality": report.audio_quality.model_dump() if report.audio_quality else None,
+            "speakers": [s.model_dump() for s in report.speakers],
             "editorial_notes": report.editorial_notes,
-            "full_report": report.to_dict(),
+            "technical_qc": report.technical_qc.model_dump() if report.technical_qc else None,
         }
     except Exception as e:
         logger.error(f"Video analysis failed: {e}")
