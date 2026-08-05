@@ -152,6 +152,7 @@ class GeminiClient:
             self.config.get("gemini", "enabled", fallback="true").lower() == "true"
         )
         self.gemini_model = self.config.get("gemini", "model", fallback="gemini-2.5-pro")
+        self.flash_model = self.config.get("gemini", "flash_model", fallback="gemini-2.5-flash")
         self.gemini_api_key = os.getenv(
             self.config.get("gemini", "api_key_env", fallback="GOOGLE_AI_API_KEY")
         )
@@ -176,9 +177,10 @@ class GeminiClient:
         # Provider detection
         self.primary_provider = self._detect_provider()
         logger.info(
-            "GeminiClient v5 initialized: provider=%s model=%s",
+            "GeminiClient v5 initialized: provider=%s pro_model=%s flash_model=%s",
             self.primary_provider.value,
             self.gemini_model,
+            self.flash_model,
         )
 
     @staticmethod
@@ -292,10 +294,11 @@ class GeminiClient:
 
     # ─── Cache ───────────────────────────────────────────────────────────
 
-    def _cache_key(self, video_path: str, pass_name: str) -> str:
+    def _cache_key(self, video_path: str, pass_name: str, model_name: str = "") -> str:
         p = Path(video_path)
         mtime = p.stat().st_mtime if p.exists() else 0
-        raw = f"{video_path}:{mtime}:{pass_name}:{self.gemini_model}"
+        target_model = model_name or self.gemini_model
+        raw = f"{video_path}:{mtime}:{pass_name}:{target_model}"
         return hashlib.sha256(raw.encode()).hexdigest()[:20]
 
     def _read_cache(self, key: str) -> Optional[Dict]:
@@ -325,23 +328,31 @@ class GeminiClient:
                 pass
         return 0.0
 
-    def _track_cost_from_response(self, response, pass_name: str) -> Dict[str, Any]:
-        """Extract real cost from Gemini response usage_metadata."""
+    def _track_cost_from_response(self, response, pass_name: str, model_name: str = "") -> Dict[str, Any]:
+        """Extract real cost from Gemini response usage_metadata based on model tier."""
         usage = getattr(response, "usage_metadata", None)
         input_tokens = getattr(usage, "prompt_token_count", 0) if usage else 0
         output_tokens = getattr(usage, "candidates_token_count", 0) if usage else 0
 
-        # Gemini 2.5 Pro pricing (as of 2025)
-        # Input: $1.25/M tokens, Output: $10/M tokens
-        cost = (input_tokens / 1_000_000) * 1.25 + (output_tokens / 1_000_000) * 10.0
-        self.daily_spend += cost
-        self.call_count += 1
+        # Model tier pricing
+        if "flash" in (model_name or self.flash_model).lower():
+            # Flash pricing: $0.075/M input, $0.30/M output
+            cost = (input_tokens / 1_000_000) * 0.075 + (output_tokens / 1_000_000) * 0.30
+        else:
+            # Pro pricing: $1.25/M input, $10/M output
+            cost = (input_tokens / 1_000_000) * 1.25 + (output_tokens / 1_000_000) * 10.0
+
+        with self._init_lock:
+            self.daily_spend += cost
+            self.call_count += 1
+            current_spend = self.daily_spend
+            total_calls = self.call_count
 
         spend_file = self.cache_dir / f"spend_{time.strftime('%Y%m%d')}.json"
         try:
             spend_file.write_text(json.dumps({
-                "total": round(self.daily_spend, 6),
-                "calls": self.call_count,
+                "total": round(current_spend, 6),
+                "calls": total_calls,
                 "last_call": time.strftime("%H:%M:%S"),
                 "last_pass": pass_name,
             }))
@@ -352,12 +363,12 @@ class GeminiClient:
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
             "cost_usd": round(cost, 6),
-            "daily_total_usd": round(self.daily_spend, 4),
+            "daily_total_usd": round(current_spend, 4),
         }
         logger.info(
-            "Pass '%s' cost: $%.4f (%d in + %d out tokens) — daily: $%.2f/$%.2f",
-            pass_name, cost, input_tokens, output_tokens,
-            self.daily_spend, self.daily_cap,
+            "Pass '%s' (%s) cost: $%.5f (%d in + %d out tokens) — daily: $%.2f/$%.2f",
+            pass_name, model_name or self.gemini_model, cost, input_tokens, output_tokens,
+            current_spend, self.daily_cap,
         )
         return cost_info
 
@@ -372,6 +383,7 @@ class GeminiClient:
         pass_name: str,
         prompt: str,
         schema: Type[BaseModel],
+        model_override: Optional[str] = None,
         max_retries: int = 2,
     ) -> tuple[Optional[BaseModel], Dict[str, Any]]:
         """
@@ -380,11 +392,13 @@ class GeminiClient:
         Returns:
             (parsed_result, cost_info) — parsed_result is None on failure
         """
+        target_model = model_override or self.gemini_model
+
         # Check cache first
-        cache_key = self._cache_key(session.video_path, pass_name)
+        cache_key = self._cache_key(session.video_path, pass_name, model_name=target_model)
         cached = self._read_cache(cache_key)
         if cached:
-            logger.info("Cache hit for pass '%s' on %s", pass_name, Path(session.video_path).name)
+            logger.info("Cache hit for pass '%s' (%s) on %s", pass_name, target_model, Path(session.video_path).name)
             try:
                 return schema.model_validate(cached), {"cached": True, "cost_usd": 0.0}
             except Exception:
@@ -402,12 +416,12 @@ class GeminiClient:
         for attempt in range(1, max_retries + 1):
             try:
                 logger.info(
-                    "Running pass '%s' (attempt %d/%d) on %s",
-                    pass_name, attempt, max_retries, Path(session.video_path).name,
+                    "Running pass '%s' (%s, attempt %d/%d) on %s",
+                    pass_name, target_model, attempt, max_retries, Path(session.video_path).name,
                 )
 
                 response = client.models.generate_content(
-                    model=self.gemini_model,
+                    model=target_model,
                     contents=[
                         types.Content(
                             parts=[
@@ -428,8 +442,8 @@ class GeminiClient:
 
                 session.query_count += 1
 
-                # Track real cost
-                cost_info = self._track_cost_from_response(response, pass_name)
+                # Track real cost based on model tier
+                cost_info = self._track_cost_from_response(response, pass_name, model_name=target_model)
 
                 # Parse with Pydantic — SDK already enforced the schema
                 if hasattr(response, 'parsed') and response.parsed is not None:
@@ -447,8 +461,8 @@ class GeminiClient:
             except Exception as exc:
                 last_error = exc
                 logger.warning(
-                    "Pass '%s' attempt %d failed: %s",
-                    pass_name, attempt, exc,
+                    "Pass '%s' (%s) attempt %d failed: %s",
+                    pass_name, target_model, attempt, exc,
                 )
                 if attempt < max_retries:
                     time.sleep(2 ** attempt)  # Exponential backoff
@@ -465,14 +479,15 @@ class GeminiClient:
         """
         Full video intelligence analysis — 4 passes, assembled into report.
 
-        Pass 1 & 2 are independent (can run in parallel if async).
-        Pass 3 depends on Pass 1 (needs transcript context).
-        Pass 4 is independent.
+        - Passes 1 (transcription), 2 (scenes), and 4 (technical QC) run concurrently in parallel
+          using the high-speed `flash_model`.
+        - Pass 3 (editorial intelligence) runs after Pass 1 completes using the deep reasoning `gemini_model` (Pro).
 
         Args:
             video_path: Path to video file.
             progress_callback: Optional callable(pass_name, status, data) for progress updates.
         """
+        from concurrent.futures import ThreadPoolExecutor
         from src.ai.video_intelligence import (
             EditorialSchema,
             PassResult,
@@ -518,17 +533,56 @@ class GeminiClient:
 
         start = time.time()
 
-        # ── Pass 1: Transcription ──
+        # ── Parallel Phase: Passes 1 (transcription), 2 (scenes), 4 (technical_qc) ──
+        # All three independent passes run simultaneously in parallel worker threads using Flash model
         _notify("transcription", "started")
-        pass1_result, pass1_cost = self.run_pass(
-            session, "transcription",
-            PASS_PROMPTS["transcription"],
-            TranscriptSchema,
-        )
+        _notify("scenes", "started")
+        _notify("technical_qc", "started")
+
+        def _do_pass1():
+            t = time.time()
+            res, cost = self.run_pass(
+                session, "transcription",
+                PASS_PROMPTS["transcription"],
+                TranscriptSchema,
+                model_override=self.flash_model,
+            )
+            return ("transcription", res, cost, round(time.time() - t, 2))
+
+        def _do_pass2():
+            t = time.time()
+            res, cost = self.run_pass(
+                session, "scenes",
+                PASS_PROMPTS["scenes"],
+                ScenesSchema,
+                model_override=self.flash_model,
+            )
+            return ("scenes", res, cost, round(time.time() - t, 2))
+
+        def _do_pass4():
+            t = time.time()
+            res, cost = self.run_pass(
+                session, "technical_qc",
+                PASS_PROMPTS["technical_qc"],
+                TechnicalQCSchema,
+                model_override=self.flash_model,
+            )
+            return ("technical_qc", res, cost, round(time.time() - t, 2))
+
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            fut1 = executor.submit(_do_pass1)
+            fut2 = executor.submit(_do_pass2)
+            fut4 = executor.submit(_do_pass4)
+
+            _, pass1_result, pass1_cost, dur1 = fut1.result()
+            _, pass2_result, pass2_cost, dur2 = fut2.result()
+            _, pass4_result, pass4_cost, dur4 = fut4.result()
+
+        # Record Pass 1 (transcription)
         p1 = PassResult(
             pass_name="transcription",
             status="completed" if pass1_result else "failed",
-            duration_s=round(time.time() - start, 2),
+            duration_s=dur1,
             input_tokens=pass1_cost.get("input_tokens", 0),
             output_tokens=pass1_cost.get("output_tokens", 0),
             cost_usd=pass1_cost.get("cost_usd", 0.0),
@@ -539,18 +593,11 @@ class GeminiClient:
             report.merge_transcript(pass1_result)
         _notify("transcription", p1.status, pass1_cost)
 
-        # ── Pass 2: Visual Scenes ──
-        t2 = time.time()
-        _notify("scenes", "started")
-        pass2_result, pass2_cost = self.run_pass(
-            session, "scenes",
-            PASS_PROMPTS["scenes"],
-            ScenesSchema,
-        )
+        # Record Pass 2 (scenes)
         p2 = PassResult(
             pass_name="scenes",
             status="completed" if pass2_result else "failed",
-            duration_s=round(time.time() - t2, 2),
+            duration_s=dur2,
             input_tokens=pass2_cost.get("input_tokens", 0),
             output_tokens=pass2_cost.get("output_tokens", 0),
             cost_usd=pass2_cost.get("cost_usd", 0.0),
@@ -561,7 +608,23 @@ class GeminiClient:
             report.merge_scenes(pass2_result)
         _notify("scenes", p2.status, pass2_cost)
 
-        # ── Pass 3: Editorial (depends on transcript) ──
+        # Record Pass 4 (technical_qc)
+        p4 = PassResult(
+            pass_name="technical_qc",
+            status="completed" if pass4_result else "failed",
+            duration_s=dur4,
+            input_tokens=pass4_cost.get("input_tokens", 0),
+            output_tokens=pass4_cost.get("output_tokens", 0),
+            cost_usd=pass4_cost.get("cost_usd", 0.0),
+            error=pass4_cost.get("error"),
+        )
+        report.passes.append(p4)
+        if pass4_result:
+            report.merge_technical_qc(pass4_result)
+        _notify("technical_qc", p4.status, pass4_cost)
+
+        # ── Pass 3: Editorial (depends on Pass 1 transcript) ──
+        # Uses Pro model for deep narrative & editorial reasoning
         t3 = time.time()
         _notify("editorial", "started")
         transcript_text = ""
@@ -577,6 +640,7 @@ class GeminiClient:
             session, "editorial",
             editorial_prompt,
             EditorialSchema,
+            model_override=self.gemini_model,  # Pro model
         )
         p3 = PassResult(
             pass_name="editorial",
@@ -591,28 +655,6 @@ class GeminiClient:
         if pass3_result:
             report.merge_editorial(pass3_result)
         _notify("editorial", p3.status, pass3_cost)
-
-        # ── Pass 4: Technical QC ──
-        t4 = time.time()
-        _notify("technical_qc", "started")
-        pass4_result, pass4_cost = self.run_pass(
-            session, "technical_qc",
-            PASS_PROMPTS["technical_qc"],
-            TechnicalQCSchema,
-        )
-        p4 = PassResult(
-            pass_name="technical_qc",
-            status="completed" if pass4_result else "failed",
-            duration_s=round(time.time() - t4, 2),
-            input_tokens=pass4_cost.get("input_tokens", 0),
-            output_tokens=pass4_cost.get("output_tokens", 0),
-            cost_usd=pass4_cost.get("cost_usd", 0.0),
-            error=pass4_cost.get("error"),
-        )
-        report.passes.append(p4)
-        if pass4_result:
-            report.merge_technical_qc(pass4_result)
-        _notify("technical_qc", p4.status, pass4_cost)
 
         elapsed = time.time() - start
         logger.info(

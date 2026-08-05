@@ -473,3 +473,31 @@ class TestTranscribeProviderSelection:
         from src.ops.transcribe import _should_use_gemini
 
         assert _should_use_gemini("auto") is True
+
+
+# ─── Model Tiering & Parallel Execution ───────────────────────────────────
+
+
+class TestModelTiering:
+    def test_model_pricing_tier_flash(self, client_gemini):
+        mock_resp = MagicMock()
+        mock_resp.usage_metadata.prompt_token_count = 1_000_000
+        mock_resp.usage_metadata.candidates_token_count = 1_000_000
+
+        info = client_gemini._track_cost_from_response(
+            mock_resp, "transcription", model_name="gemini-2.5-flash"
+        )
+        # Flash pricing: $0.075/M in + $0.30/M out = $0.375
+        assert info["cost_usd"] == pytest.approx(0.375)
+
+    def test_model_pricing_tier_pro(self, client_gemini):
+        mock_resp = MagicMock()
+        mock_resp.usage_metadata.prompt_token_count = 1_000_000
+        mock_resp.usage_metadata.candidates_token_count = 1_000_000
+
+        info = client_gemini._track_cost_from_response(
+            mock_resp, "editorial", model_name="gemini-2.5-pro"
+        )
+        # Pro pricing: $1.25/M in + $10/M out = $11.25
+        assert info["cost_usd"] == pytest.approx(11.25)
+
