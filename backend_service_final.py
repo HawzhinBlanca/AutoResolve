@@ -2353,8 +2353,12 @@ class SilenceDetectionRequest(BaseModel):
 
 class TranscribeRequest(BaseModel):
     video_path: str
-    language: Optional[str] = "en"
-    model_size: Optional[str] = "base"
+    language: Optional[str] = "auto"
+    provider: Optional[str] = "auto"  # "auto" | "gemini" | "whisper"
+
+
+class VideoAnalyzeRequest(BaseModel):
+    video_path: str
 
 
 class ProcessRequest(BaseModel):
@@ -2364,30 +2368,87 @@ class ProcessRequest(BaseModel):
 
 @app.post("/api/transcribe")
 async def transcribe_video(request: TranscribeRequest, _: None = Depends(_require_authorized)):
-    """Transcribe video audio to text using faster-whisper"""
+    """Transcribe video audio — auto-selects Gemini for Kurdish/Arabic, Whisper for others."""
     try:
         _pytector_scan(request.model_dump())
-        # Validate path
         from src.security.path_validator import validate_input_path
 
         validated_path = validate_input_path(request.video_path)
 
-        # Run transcription
-        from src.ops.transcribe import transcribe
+        from src.ops.transcribe import transcribe_audio
 
-        result = transcribe(
-            str(validated_path), language=request.language, model_size=request.model_size
+        result = transcribe_audio(
+            str(validated_path),
+            language=request.language,
+            provider=request.provider or "auto",
         )
 
         return {
             "status": "success",
-            "transcription": result.get("transcription", ""),
+            "provider": result.get("meta", {}).get("provider", "whisper"),
+            "transcription": " ".join(seg.get("text", "") for seg in result.get("segments", [])),
             "segments": result.get("segments", []),
             "language": result.get("language", request.language),
-            "duration": result.get("duration", 0),
         }
     except Exception as e:
         logger.error(f"Transcription failed: {e}")
+        raise HTTPException(status_code=500, detail=sanitize_processing_error(e))
+
+
+@app.post("/api/analyze/video")
+async def analyze_video_intelligence(
+    request: VideoAnalyzeRequest,
+    background_tasks: BackgroundTasks,
+    _: None = Depends(_require_authorized),
+):
+    """
+    Full Gemini 2.5 Pro video intelligence analysis.
+
+    Analyzes the video and returns: transcript, scene descriptions, key moments,
+    chapter suggestions, cut recommendations, color/mood analysis, B-roll suggestions,
+    audio quality assessment, speaker diarization, and editorial notes.
+    """
+    try:
+        _pytector_scan(request.model_dump())
+        from src.security.path_validator import validate_input_path
+
+        validated_path = validate_input_path(request.video_path)
+
+        from src.ai.video_intelligence import run_video_intelligence
+
+        report = run_video_intelligence(str(validated_path))
+
+        return {
+            "status": "success",
+            "provider": report.provider,
+            "model": report.model,
+            "analyzed_at": report.analyzed_at,
+            "transcript": {
+                "language": report.transcript_language,
+                "segment_count": len(report.transcript_segments),
+            },
+            "scenes": len(report.scenes),
+            "key_moments": len(report.key_moments),
+            "chapters": [
+                {"start": ch.start, "end": ch.end, "title": ch.title, "summary": ch.summary}
+                for ch in report.chapters
+            ],
+            "cut_suggestions": [
+                {"start": cs.start, "end": cs.end, "reason": cs.reason,
+                 "description": cs.description}
+                for cs in report.cut_suggestions
+            ],
+            "broll_suggestions": [
+                {"insert_at": br.insert_at, "search_query": br.search_query, "reason": br.reason}
+                for br in report.broll_suggestions
+            ],
+            "audio_quality": report.audio_quality.overall_rating if report.audio_quality else None,
+            "speakers": len(report.speakers),
+            "editorial_notes": report.editorial_notes,
+            "full_report": report.to_dict(),
+        }
+    except Exception as e:
+        logger.error(f"Video analysis failed: {e}")
         raise HTTPException(status_code=500, detail=sanitize_processing_error(e))
 
 

@@ -45,6 +45,22 @@ class BrollSettings(BaseSettings):
     prefer_no_dialog: bool = Field(True, description="Prefer B-roll clips with no dialogue")
 
 
+class GeminiSettings(BaseSettings):
+    """Direct Google AI (Gemini) configuration — primary cloud AI provider."""
+
+    enabled: bool = Field(True, description="Enable direct Gemini API")
+    api_key_env: str = Field(
+        "GOOGLE_AI_API_KEY", description="Environment variable for Google AI API key"
+    )
+    model: str = Field("gemini-2.5-pro", description="Gemini model name")
+    video_max_duration_s: int = Field(3600, description="Max video duration in seconds")
+    proxy_resolution: int = Field(720, description="Downscale resolution before upload")
+    cache_dir: str = Field("artifacts/cache/gemini", description="Cache directory for Gemini")
+    daily_usd_cap: float = Field(10.00, description="Daily USD cap for Gemini")
+    max_calls_per_video: int = Field(3, description="Maximum Gemini calls per video")
+    request_timeout_s: int = Field(120, description="Request timeout in seconds")
+
+
 class OpenRouterSettings(BaseSettings):
     enabled: bool = Field(True, description="Enable OpenRouter integration")
     base_url: str = Field("https://openrouter.ai/api/v1", description="OpenRouter API base URL")
@@ -54,16 +70,20 @@ class OpenRouterSettings(BaseSettings):
     app_referrer: str = Field(
         "https://autoresolve.app", description="Application referrer for OpenRouter"
     )
-    app_title: str = Field("AutoResolve v3.0", description="Application title for OpenRouter")
+    app_title: str = Field("AutoResolve v4.0", description="Application title for OpenRouter")
     narrative_model: str = Field(
-        "cohere/command-r7b-12-2024", description="Narrative model for OpenRouter"
+        "google/gemini-2.5-pro-preview", description="Narrative model for OpenRouter"
     )
-    reasoning_model: str = Field("qwen/qwq-32b", description="Reasoning model for OpenRouter")
-    vision_model: str = Field("openai/gpt-4o-mini", description="Vision model for OpenRouter")
-    max_input_tokens: int = Field(3500, description="Maximum input tokens for OpenRouter")
-    max_output_tokens: int = Field(800, description="Maximum output tokens for OpenRouter")
-    request_timeout_s: int = Field(20, description="Request timeout in seconds for OpenRouter")
-    daily_usd_cap: float = Field(2.50, description="Daily USD cap for OpenRouter")
+    reasoning_model: str = Field(
+        "google/gemini-2.5-pro-preview", description="Reasoning model for OpenRouter"
+    )
+    vision_model: str = Field(
+        "google/gemini-2.5-pro-preview", description="Vision model for OpenRouter"
+    )
+    max_input_tokens: int = Field(8000, description="Maximum input tokens for OpenRouter")
+    max_output_tokens: int = Field(8000, description="Maximum output tokens for OpenRouter")
+    request_timeout_s: int = Field(120, description="Request timeout in seconds for OpenRouter")
+    daily_usd_cap: float = Field(10.00, description="Daily USD cap for OpenRouter")
     max_calls_per_video: int = Field(6, description="Maximum OpenRouter calls per video")
     target_api_sec_per_min: float = Field(
         3.0, description="Target API seconds per minute for OpenRouter"
@@ -76,7 +96,9 @@ class OpsSettings(BaseSettings):
     shorts: ShortsSettings = ShortsSettings()
     resolve: ResolveSettings = ResolveSettings()
     broll: BrollSettings = BrollSettings()
+    gemini: GeminiSettings = GeminiSettings()
     openrouter: OpenRouterSettings = OpenRouterSettings()
+
 
 
 class EmbeddingsSettings(BaseSettings):

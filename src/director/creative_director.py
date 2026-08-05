@@ -103,12 +103,92 @@ def _collect_metadata(
     }
 
 
-def _augment_with_openrouter(
+def _augment_with_gemini(
+    results: Dict[str, Any],
+    video_path: str,
+    modules: Sequence[str],
+    duration_s: float,
+    config: Any,
+) -> None:
+    """
+    Enrich creative director results with Gemini video intelligence.
+
+    Uses Gemini 2.5 Pro for scene understanding, narrative beats, and editorial
+    suggestions. Falls back to OpenRouter if direct Gemini is unavailable.
+    """
+    try:
+        from src.ops.gemini_client import get_gemini_client
+
+        client = get_gemini_client(config)
+        check = client.sanity_check()
+
+        if check.get("provider") == "local_whisper":
+            # No cloud AI available — fall back to legacy OpenRouter path
+            _augment_with_openrouter_legacy(results, modules, duration_s, config)
+            return
+
+        # Run full analysis if we have a valid video path
+        if video_path and Path(video_path).exists():
+            from src.ai.video_intelligence import VideoIntelligenceReport
+
+            raw = client.analyze_video(video_path)
+            if not raw.get("_skipped"):
+                report = VideoIntelligenceReport.from_gemini_response(raw, video_path)
+
+                # Enrich narrative beats
+                if report.key_moments:
+                    results["gemini_key_moments"] = [
+                        {"time": km.time, "type": km.type, "description": km.description,
+                         "importance": km.importance}
+                        for km in report.key_moments
+                    ]
+
+                # Enrich with chapters
+                if report.chapters:
+                    results["gemini_chapters"] = [
+                        {"start": ch.start, "end": ch.end, "title": ch.title,
+                         "summary": ch.summary}
+                        for ch in report.chapters
+                    ]
+
+                # Scene descriptions
+                if report.scenes:
+                    results["gemini_scenes"] = [
+                        {"start": s.start, "end": s.end, "description": s.description,
+                         "shot_type": s.shot_type, "mood": s.mood}
+                        for s in report.scenes
+                    ]
+
+                # Cut suggestions
+                if report.cut_suggestions:
+                    results["gemini_cut_suggestions"] = [
+                        {"start": cs.start, "end": cs.end, "reason": cs.reason,
+                         "description": cs.description}
+                        for cs in report.cut_suggestions
+                    ]
+
+                # Editorial notes
+                if report.editorial_notes:
+                    results["gemini_editorial_notes"] = report.editorial_notes
+
+                results["gemini_enhanced"] = True
+                return
+
+        # Fallback: send summary data to Gemini for text-only analysis
+        _augment_with_openrouter_legacy(results, modules, duration_s, config)
+
+    except Exception as exc:
+        logger.warning("Gemini augmentation failed: %s — trying OpenRouter fallback", exc)
+        _augment_with_openrouter_legacy(results, modules, duration_s, config)
+
+
+def _augment_with_openrouter_legacy(
     results: Dict[str, Any],
     modules: Sequence[str],
     duration_s: float,
     config: Any,
 ) -> None:
+    """Legacy OpenRouter augmentation — kept as fallback."""
     if not config or config.get("openrouter", "enabled", fallback="false").lower() != "true":
         return
 
@@ -199,7 +279,7 @@ def analyze_video(video_path: str, modules=None, fps=None, window=None, config=N
         },
     )
 
-    _augment_with_openrouter(results, module_sequence, duration_s, config)
+    _augment_with_gemini(results, video_path, module_sequence, duration_s, config)
     _write_results(results, Path("artifacts") / "director_results.json")
 
     return results

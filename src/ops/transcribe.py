@@ -143,8 +143,81 @@ def get_transcriber() -> Transcriber:
     return _TRANSCRIBER_INSTANCE
 
 
-def transcribe_audio(video_path: str, output_path: str | None = None, **kwargs) -> dict:
-    """Transcribe audio using cached Whisper model."""
+def _should_use_gemini(language: str | None = None) -> bool:
+    """
+    Determine if Gemini should be used for transcription.
+
+    Prefers Gemini for Kurdish, Arabic, Persian, or when no language is specified
+    and a Gemini API key is available.
+    """
+    from src.ops.gemini_client import GEMINI_PREFERRED_LANGUAGES
+
+    # If language is explicitly Kurdish/Arabic/Persian, prefer Gemini
+    if language and language.lower() in GEMINI_PREFERRED_LANGUAGES:
+        return True
+
+    # Check if Gemini is available at all
+    try:
+        from src.ops.gemini_client import get_gemini_client
+
+        client = get_gemini_client()
+        return client.primary_provider.value != "local_whisper"
+    except Exception:
+        return False
+
+
+def transcribe_audio(
+    video_path: str,
+    output_path: str | None = None,
+    language: str | None = None,
+    provider: str = "auto",
+    **kwargs,
+) -> dict:
+    """
+    Transcribe audio with intelligent provider selection.
+
+    Args:
+        video_path: Path to video/audio file.
+        output_path: Optional JSON output path.
+        language: Language code (e.g., 'ku', 'ar', 'en'). None = auto-detect.
+        provider: 'auto' (smart selection), 'gemini' (force Gemini), 'whisper' (force local).
+
+    Returns:
+        Transcript dict with {language, segments: [{t0, t1, text, confidence}], meta}.
+    """
+    use_gemini = False
+
+    if provider == "gemini":
+        use_gemini = True
+    elif provider == "whisper":
+        use_gemini = False
+    else:  # auto
+        use_gemini = _should_use_gemini(language)
+
+    if use_gemini:
+        try:
+            from src.ops.gemini_client import get_gemini_client
+
+            logger.info("Transcribing with Gemini (language=%s): %s", language, video_path)
+            client = get_gemini_client()
+            transcript = client.transcribe(video_path, language=language)
+
+            if not transcript.get("_skipped"):
+                # Persist if requested
+                if output_path:
+                    import json as _json
+
+                    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+                    with open(output_path, "w") as f:
+                        _json.dump(transcript, f, indent=2, ensure_ascii=False)
+                return transcript
+
+            logger.warning("Gemini transcription skipped, falling back to Whisper: %s", transcript)
+        except Exception as exc:
+            logger.warning("Gemini transcription failed, falling back to Whisper: %s", exc)
+
+    # Fall back to local faster-whisper
+    logger.info("Transcribing with faster-whisper: %s", video_path)
     transcriber = get_transcriber()
     result = transcriber.transcribe_video(video_path, output_path)
     if isinstance(result, tuple):
@@ -160,18 +233,36 @@ def transcribe_cli():
     parser = argparse.ArgumentParser(description="Transcribe media to JSON (blueprint schema)")
     parser.add_argument("--audio", required=True, help="Video/audio file path")
     parser.add_argument("--out", required=True, help="Output JSON file path")
+    parser.add_argument(
+        "--provider",
+        choices=["auto", "gemini", "whisper"],
+        default="auto",
+        help="Transcription provider (default: auto)",
+    )
+    parser.add_argument("--language", default=None, help="Language code (e.g., ku, ar, en)")
     args = parser.parse_args()
 
-    transcriber = Transcriber()
-    transcript, metrics = transcriber.transcribe_video(args.audio, args.out)
-    logger.info(
-        "Transcription complete: duration=%.1fs processing=%.1fs rtf=%.2fx segments=%d",
-        metrics.get("duration_s", 0.0),
-        metrics.get("processing_time_s", 0.0),
-        metrics.get("realtime_ratio", 0.0),
-        len(transcript["segments"]),
-    )
+    if args.provider == "whisper" or (args.provider == "auto" and not _should_use_gemini(args.language)):
+        transcriber = Transcriber()
+        transcript, metrics = transcriber.transcribe_video(args.audio, args.out)
+        logger.info(
+            "Transcription complete (whisper): duration=%.1fs processing=%.1fs rtf=%.2fx segments=%d",
+            metrics.get("duration_s", 0.0),
+            metrics.get("processing_time_s", 0.0),
+            metrics.get("realtime_ratio", 0.0),
+            len(transcript["segments"]),
+        )
+    else:
+        transcript = transcribe_audio(
+            args.audio, output_path=args.out, language=args.language, provider=args.provider
+        )
+        logger.info(
+            "Transcription complete (gemini): segments=%d language=%s",
+            len(transcript.get("segments", [])),
+            transcript.get("language", "unknown"),
+        )
 
 
 if __name__ == "__main__":
     transcribe_cli()
+

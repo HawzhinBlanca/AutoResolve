@@ -104,15 +104,24 @@ class BrollSelector:
 
         # Extract text queries from transcript if available
         text_queries = []
+
+        # Priority 1: Gemini B-roll suggestions (highest quality — AI understands context)
+        gemini_broll = (transcript_data or {}).get("_gemini_broll_suggestions", [])
+        if gemini_broll:
+            for suggestion in gemini_broll[:10]:
+                query = suggestion.get("search_query", "")
+                if query:
+                    text_queries.append(query)
+            logger.info("Using %d Gemini B-roll search queries", len(text_queries))
+
+        # Priority 2: Transcript segment text
         if transcript_data and "segments" in transcript_data:
             # Use transcript segments as queries
-            text_queries = [
+            text_queries.extend([
                 seg["text"].strip()
                 for seg in transcript_data["segments"]
                 if len(seg["text"].strip()) > 10
-            ][
-                :20
-            ]  # Limit to 20 queries
+            ][:20])  # Limit to 20 queries
         else:
             # Fallback to generic queries
             text_queries = [

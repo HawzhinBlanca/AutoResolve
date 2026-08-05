@@ -47,6 +47,7 @@ aiohttp==3.9.5
 
 # AI Integrations
 openai==1.30.1
+google-genai>=1.0.0  # Google AI Python SDK (Gemini 2.5 Pro)
 
 # Security
 pytector==0.2.0

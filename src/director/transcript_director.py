@@ -141,6 +141,56 @@ class TranscriptDirector:
         )
         return moments
 
+    def merge_gemini_key_moments(
+        self,
+        transcript: Dict[str, Any],
+        gemini_moments: list,
+    ) -> List[KeyMoment]:
+        """
+        Merge Gemini-detected key moments with local heuristic analysis.
+
+        Gemini provides richer moment detection (emotional peaks, laughs, dramatic
+        pauses, reactions) that local keyword matching cannot catch. This combines
+        both sources and deduplicates by proximity.
+
+        Args:
+            transcript: Standard transcript dict.
+            gemini_moments: List of dicts from Gemini with {time, type, description, importance}.
+
+        Returns:
+            Merged and deduplicated list of KeyMoment objects.
+        """
+        # Start with local analysis
+        local_moments = self.find_key_moments(transcript)
+
+        # Add Gemini moments
+        for gm in gemini_moments:
+            gm_time = float(gm.get("time", 0))
+            gm_type = gm.get("type", "key_point")
+            gm_importance = float(gm.get("importance", 0.8))
+            gm_text = gm.get("description", "")
+
+            # Skip if too close to an existing local moment (within 2 seconds)
+            is_duplicate = any(
+                abs(m.time - gm_time) < 2.0 for m in local_moments
+            )
+            if not is_duplicate:
+                local_moments.append(KeyMoment(
+                    time=gm_time,
+                    type=gm_type,
+                    importance=gm_importance,
+                    text=gm_text[:100],
+                    confidence=0.9,  # Gemini confidence is generally high
+                ))
+
+        local_moments.sort(key=lambda m: m.importance, reverse=True)
+        logger.info(
+            "Merged key moments: %d total (%d from Gemini)",
+            len(local_moments),
+            len(gemini_moments),
+        )
+        return local_moments
+
     def generate_markers(self, transcript: Dict[str, Any]) -> List[TranscriptMarker]:
         """
         Create Resolve markers from transcript for easy navigation.
