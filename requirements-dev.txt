@@ -39,7 +39,7 @@ line-profiler==4.1.2
 
 # Type Checking
 types-requests==2.31.0.8
-types-setuptools==69.5.0.20240317
+types-setuptools==80.9.0.20250822
 
 # Development Utilities
 ipython==8.24.0
